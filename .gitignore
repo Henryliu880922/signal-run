@@ -20,3 +20,11 @@ SignalRun-Android/app/src/main/assets/
 SignalRun/README.md
 SignalRun-Android/README.md
 native-debug-symbols-godot-*.zip
+# 授權不允許公開散布的素材（可以放進遊戲，不能放在這裡）
+SignalRun/assets/licensed/
+*.glb
+*.gltf
+*.fbx
+*.obj
+*.blend
+*.mesh
