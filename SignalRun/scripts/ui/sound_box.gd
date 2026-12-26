@@ -48,9 +48,9 @@ static func make_endless(wav: AudioStreamWAV) -> void:
 	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
 
 
-func _add_player(file: String, voices: int) -> AudioStreamPlayer:
+func _add_player(file: String, voices: int, folder := FOLDER) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
-	player.stream = load(FOLDER + file + ".wav")
+	player.stream = load(folder + file + ".wav")
 	player.max_polyphony = voices
 	add_child(player)
 	return player

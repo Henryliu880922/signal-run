@@ -30,6 +30,8 @@ const TARGET_HEIGHT := 2.4
 const MIN_HEIGHT := 0.8
 ## 不讓鏡頭離軌道太遠，免得鑽進房子裡。
 const MAX_SIDE := 12.5
+## 遊戲畫面設計時的高度。平板和摺疊機的畫面比較方，會比這個高。
+const SCREEN_HEIGHT := 720.0
 ## 手指滑過整個畫面高度時轉動的角度。
 const TURN_PER_SCREEN := deg_to_rad(150.0)
 const WHEEL_STEP := 1.12
@@ -60,6 +62,11 @@ func reset() -> void:
 		_yaw = START[view][0]
 		_pitch = START[view][1]
 		_distance = START[view][2]
+
+
+## 畫面比較方或直著拿時，上下看到得更多，左右和橫向手機一樣寬。
+static func fov_for(base: float, screen_height: float) -> float:
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(base) / 2.0) * maxf(1.0, screen_height / SCREEN_HEIGHT)))
 
 
 ## front_m 是車頭在路線上的位置。

@@ -2,6 +2,7 @@ class_name Device
 extends RefCounted
 ## 看這支裝置的繪圖晶片和記憶體，推薦適合的畫質。只是起點，選「自動」時之後還會依實際順暢度調整。
 
+const LARGE_DP := 600.0
 const GB := 1024.0 * 1024.0 * 1024.0
 ## 系統回報的記憶體會比標示的少一點，4 GB 的手機大約回報 3.6。
 const LOW_MEMORY_GB := 3.3
@@ -35,6 +36,20 @@ static func level_for(gpu: String, memory: float) -> String:
 		return "smooth"
 	var level := _level_of_gpu(gpu.to_lower())
 	return "standard" if level == "fine" and memory > 0.0 and memory < FINE_MEMORY_GB else level
+
+
+## 手機固定橫著玩。平板和打開的摺疊機可以隨意轉，也會照系統的旋轉鎖定。
+static func fit_orientation() -> void:
+	if not OS.has_feature("mobile"):
+		return
+	var wanted := DisplayServer.SCREEN_SENSOR if is_large(DisplayServer.screen_get_size(), DisplayServer.screen_get_dpi()) else DisplayServer.SCREEN_SENSOR_LANDSCAPE
+	if DisplayServer.screen_get_orientation() != wanted:
+		DisplayServer.screen_set_orientation(wanted)
+
+
+## Android 把短邊 600 dp 以上的算大螢幕。
+static func is_large(pixels: Vector2i, dpi: int) -> bool:
+	return mini(pixels.x, pixels.y) * 160.0 / maxi(dpi, 1) >= LARGE_DP
 
 
 static func describe() -> String:

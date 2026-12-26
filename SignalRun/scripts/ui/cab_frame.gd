@@ -31,7 +31,6 @@ const WINDOW_TOP := 3.2
 const PANEL_DISTANCE := 0.72
 const PANEL_DROP := 0.263
 const PANEL_TILT := deg_to_rad(-20.0)
-const SCREEN_HEIGHT := 720.0
 ## 畫面上方左邊的站名和右邊的分數佔多寬。
 const LEFT_TEXTS := 285.0
 const RIGHT_TEXTS := 345.0
@@ -63,7 +62,9 @@ var _room_light := OmniLight3D.new()
 var _room_lamp: MeshInstance3D
 var _fan_speed := 0.0
 var _dashboard_panel: Node3D
+var _dashboard_stand: MeshInstance3D
 var _dashboard_pixel := 1.0
+var _switch_pixel := 1.0
 var _touch_index := -1
 var _touch_from := Vector2.ZERO
 
@@ -75,6 +76,8 @@ func build(dashboard: Texture2D, camera_fov: float) -> void:
 	_add_dashboard(dashboard, camera_fov)
 	_add_fittings()
 	_add_switches(camera_fov)
+	fit_to_screen()
+	get_viewport().size_changed.connect(fit_to_screen)
 	_walls.commit(self, 0.0)
 	add_child(windshield)
 	for node: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
@@ -201,13 +204,10 @@ func _add_desk() -> void:
 
 ## 儀表板裝在駕駛台上，略往後仰。底板受光，數字和指示燈自己會亮。
 func _add_dashboard(texture: Texture2D, camera_fov: float) -> void:
-	var pixel := 2.0 * PANEL_DISTANCE * tan(deg_to_rad(camera_fov) / 2.0) / SCREEN_HEIGHT
-	var screen_width := get_viewport().get_visible_rect().size.x
-	var shown := minf(1.0, (screen_width - LEFT_BUTTONS - RIGHT_BUTTONS) / Dashboard.PANEL_SIZE.x)
+	var pixel := 2.0 * PANEL_DISTANCE * tan(deg_to_rad(camera_fov) / 2.0) / CameraRig.SCREEN_HEIGHT
 	var panel := Node3D.new()
 	panel.position = CameraRig.EYE + Vector3((LEFT_BUTTONS - RIGHT_BUTTONS) / 2.0 * pixel, -PANEL_DROP, -PANEL_DISTANCE)
 	panel.rotation.x = PANEL_TILT
-	panel.scale = Vector3.ONE * shown
 	add_child(panel)
 	_dashboard_panel = panel
 	_dashboard_pixel = pixel
@@ -245,7 +245,7 @@ func _add_dashboard(texture: Texture2D, camera_fov: float) -> void:
 	for center in Dashboard.GAUGE_CENTERS:
 		_add_bezel(panel, center, Dashboard.GAUGE_RADIUS, pixel)
 	# 支撐儀表板的台座。
-	_add_box(Vector3(panel.position.x, 2.13, panel.position.z - 0.07), Vector3(area.x * shown, 0.5, 0.14), DESK)
+	_dashboard_stand = _add_box(Vector3(panel.position.x, 2.13, panel.position.z - 0.07), Vector3(area.x, 0.5, 0.14), DESK)
 
 
 func _add_bezel(panel: Node3D, center: Vector2, radius: float, pixel: float) -> void:
@@ -266,12 +266,19 @@ func _add_bezel(panel: Node3D, center: Vector2, radius: float, pixel: float) -> 
 ## 前窗上方的開關面板，下緣往後收，正對駕駛的眼睛。放在左上角文字和右上角分數之間，畫面比較窄時縮小。
 func _add_switches(camera_fov: float) -> void:
 	var place := Vector3(CameraRig.EYE.x, WINDOW_TOP + 0.04, FRONT_Z + 0.13)
-	var pixel := 2.0 * (CameraRig.EYE.z - place.z) * tan(deg_to_rad(camera_fov) / 2.0) / SCREEN_HEIGHT
-	var free := (get_viewport().get_visible_rect().size.x - LEFT_TEXTS - RIGHT_TEXTS) * pixel
-	place.x += (LEFT_TEXTS - RIGHT_TEXTS) / 2.0 * pixel
-	switches.transform = Transform3D(Basis(Vector3.RIGHT, 0.3), place).scaled_local(Vector3.ONE * minf(1.0, free / CabSwitches.SIZE.x))
+	_switch_pixel = 2.0 * (CameraRig.EYE.z - place.z) * tan(deg_to_rad(camera_fov) / 2.0) / CameraRig.SCREEN_HEIGHT
+	place.x += (LEFT_TEXTS - RIGHT_TEXTS) / 2.0 * _switch_pixel
+	switches.transform = Transform3D(Basis(Vector3.RIGHT, 0.3), place)
 	switches.build(0.35 if RunConditions.lights_on() else 0.12)
 	add_child(switches)
+
+
+## 儀表板和開關照畫面寬度縮放。平板轉向、摺疊機打開時會再算一次。
+func fit_to_screen() -> void:
+	var width := get_viewport().get_visible_rect().size.x
+	_dashboard_panel.scale = Vector3.ONE * minf(1.0, (width - LEFT_BUTTONS - RIGHT_BUTTONS) / Dashboard.PANEL_SIZE.x)
+	_dashboard_stand.scale.x = _dashboard_panel.scale.x
+	switches.scale = Vector3.ONE * minf(1.0, (width - LEFT_TEXTS - RIGHT_TEXTS) * _switch_pixel / CabSwitches.SIZE.x)
 
 
 ## 風扇、無線電話筒和滅火器。

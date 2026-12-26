@@ -5,13 +5,14 @@ const GAME_SCENE := "res://scenes/game.tscn"
 const FPS_OPTIONS := { "on": {"name": "開"}, "off": {"name": "關"} }
 const PRIVACY_URL := "https://henryliu880922.github.io/App-policies/signalrun/"
 ## 日文語音的授權規定要在遊戲裡標示。
-const VOICE_CREDIT := "日文廣播語音：HTS Voice \"Mei\"，Nagoya Institute of Technology，CC BY 3.0"
+const VOICE_CREDIT := "月台人聲：HTS Voice \"Mei\"，Nagoya Institute of Technology，CC BY 3.0"
 const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或重新安裝後可以還原"
 
 @onready var _title_page: Control = %TitlePage
 @onready var _setup_page: Control = %SetupPage
 @onready var _settings_panel: Control = %SettingsPanel
 @onready var _route_row: ChoiceRow = %RouteRow
+@onready var _train_row: ChoiceRow = %TrainRow
 @onready var _from_row: ChoiceRow = %FromRow
 @onready var _to_row: ChoiceRow = %ToRow
 @onready var _weather_row: ChoiceRow = %WeatherRow
@@ -23,6 +24,7 @@ const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或�
 @onready var _version_label: Label = %VersionLabel
 @onready var _quality_row: ChoiceRow = %QualityRow
 @onready var _enhance_row: ChoiceRow = %EnhanceRow
+@onready var _announce_row: ChoiceRow = %AnnounceRow
 @onready var _fps_row: ChoiceRow = %FpsRow
 @onready var _fps_limit_row: ChoiceRow = %FpsLimitRow
 @onready var _quality_note: Label = %QualityNote
@@ -32,7 +34,9 @@ const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或�
 
 func _ready() -> void:
 	GameSettings.load_once()
-	_version_label.text = "測試版 %s\n%s" % [ProjectSettings.get_setting("application/config/version"), VOICE_CREDIT]
+	Device.fit_orientation()
+	get_viewport().size_changed.connect(Device.fit_orientation)
+	_version_label.text = "測試版 %s　%s" % [ProjectSettings.get_setting("application/config/version"), VOICE_CREDIT]
 	%PrivacyButton.pressed.connect(_open_privacy)
 	%StartButton.pressed.connect(_show_setup.bind(true))
 	%BackButton.pressed.connect(_show_setup.bind(false))
@@ -48,6 +52,8 @@ func _ready() -> void:
 	_quality_row.chosen.connect(_choose_quality)
 	_enhance_row.setup(Enhance.LEVELS, Enhance.choice)
 	_enhance_row.chosen.connect(_choose_enhance)
+	_announce_row.setup(StationSound.STYLES, StationSound.style)
+	_announce_row.chosen.connect(_choose_announce)
 	_fps_row.setup(FPS_OPTIONS, _fps_key())
 	_fps_row.chosen.connect(_choose_fps)
 	_fps_limit_row.setup(GameSettings.FPS_LIMITS, GameSettings.fps_limit)
@@ -85,6 +91,11 @@ func _choose_enhance(key: String) -> void:
 	GameSettings.save()
 
 
+func _choose_announce(key: String) -> void:
+	StationSound.style = key
+	GameSettings.save()
+
+
 func _choose_fps(key: String) -> void:
 	GameSettings.is_fps_shown = key == "on"
 	GameSettings.save()
@@ -112,13 +123,14 @@ func _on_backup_restored(is_ok: bool) -> void:
 	_backup_note.text = "還原好了"
 	_quality_row.select(Quality.choice)
 	_enhance_row.select(Enhance.choice)
+	_announce_row.select(StationSound.style)
 	_fps_row.select(_fps_key())
 	_fps_limit_row.select(GameSettings.fps_limit)
-	_from_row.select(str(RunConditions.from_station))
-	_to_row.select(str(RunConditions.to_station))
+	_route_row.select(RunConditions.route)
+	_train_row.select(RunConditions.train)
+	_setup_route()
 	_weather_row.select(RunConditions.weather_choice)
 	_time_row.select(RunConditions.time_choice)
-	_traffic_row.select(RunConditions.traffic)
 	_start_row.select(RunConditions.start_choice)
 	_fault_row.select(RunConditions.fault_choice)
 	_show_run()
@@ -146,27 +158,47 @@ func _show_setup(is_setup: bool) -> void:
 
 
 func _setup_choices() -> void:
-	var route := GameData.load_route()
-	# 目前只有一條路線，之後的新路線會加在這一排。
-	_route_row.setup({RunConditions.ROUTE_KEY: route}, RunConditions.ROUTE_KEY)
-	var stops := {}
-	for i in route["stations"].size():
-		stops[str(i)] = route["stations"][i]
-	_from_row.setup(stops, str(RunConditions.from_station))
+	_route_row.setup(Packs.all(Packs.ROUTES), RunConditions.route)
+	_route_row.chosen.connect(_choose_route)
+	var trains := Packs.all(Packs.TRAINS)
+	_train_row.setup(trains, RunConditions.train)
+	_train_row.chosen.connect(_choose_train)
+	# 只有一種車時不用選。
+	%TrainLine.visible = trains.size() > 1
 	_from_row.chosen.connect(_choose_from)
-	_to_row.setup(stops, str(RunConditions.to_station))
 	_to_row.chosen.connect(_choose_to)
-	_show_run()
+	_traffic_row.chosen.connect(func(key: String) -> void: RunConditions.traffic = key)
+	_setup_route()
 	_weather_row.setup(RunConditions.WEATHERS.merged(RunConditions.RANDOM_OPTION), RunConditions.weather_choice)
 	_weather_row.chosen.connect(func(key: String) -> void: RunConditions.weather_choice = key)
 	_time_row.setup(RunConditions.TIMES.merged(RunConditions.RANDOM_OPTION), RunConditions.time_choice)
 	_time_row.chosen.connect(func(key: String) -> void: RunConditions.time_choice = key)
-	_traffic_row.setup(GameData.load_traffic(), RunConditions.traffic)
-	_traffic_row.chosen.connect(func(key: String) -> void: RunConditions.traffic = key)
 	_start_row.setup(RunConditions.STARTS, RunConditions.start_choice)
 	_start_row.chosen.connect(_choose_start)
 	_fault_row.setup(RunConditions.FAULTS, RunConditions.fault_choice)
 	_fault_row.chosen.connect(func(key: String) -> void: RunConditions.fault_choice = key)
+
+
+## 車站和路況的選項跟著路線改變。
+func _setup_route() -> void:
+	var stops := {}
+	var stations: Array = GameData.load_route()["stations"]
+	for i in stations.size():
+		stops[str(i)] = stations[i]
+	_from_row.setup(stops, str(RunConditions.from_station))
+	_to_row.setup(stops, str(RunConditions.to_station))
+	_traffic_row.setup(GameData.load_traffic(), RunConditions.traffic)
+	_show_run()
+
+
+func _choose_route(key: String) -> void:
+	RunConditions.choose_route(key)
+	_setup_route()
+
+
+func _choose_train(key: String) -> void:
+	RunConditions.train = key
+	_show_run()
 
 
 ## 起站和訖站選到同一站時，另一邊換成原本的站，等於對調。

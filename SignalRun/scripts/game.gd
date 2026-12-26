@@ -123,7 +123,10 @@ func _prepare() -> void:
 	session.faults.fixed.connect(_on_fault_fixed)
 	_rig.view_changed.connect(_show_view)
 	await _advance(0.7)
-	_cab.build(_dashboard_viewport.get_texture(), _camera.fov)
+	var fov := _camera.fov
+	_cab.build(_dashboard_viewport.get_texture(), fov)
+	_fit_camera(fov)
+	get_viewport().size_changed.connect(_fit_camera.bind(fov))
 	_hud.build_map(session, _world.geometry)
 	_cab.windshield.start(RunConditions.weather == "rain")
 	_cab.windshield.swiped.connect(_route_sound.play_wiper)
@@ -197,6 +200,12 @@ func _on_doors_changed(state: PlatformStop.DoorState) -> void:
 			_hud.show_message("車門關好了，%s 出發號誌轉綠燈" % RunConditions.clock(depart_s), 8.0)
 		else:
 			_hud.show_message("車門關好了，出發進行！", 8.0)
+
+
+## 平板轉向、摺疊機打開或分割畫面時，讓駕駛室維持一樣的大小。
+func _fit_camera(base: float) -> void:
+	Device.fit_orientation()
+	_camera.fov = CameraRig.fov_for(base, get_viewport().get_visible_rect().size.y)
 
 
 func _show_view(view: CameraRig.View) -> void:

@@ -1,18 +1,14 @@
 class_name GameData
 extends RefCounted
-## 讀取 data/ 裡的列車與路線設定。
-
-const TRAIN_PATH := "res://data/train.json"
-const ROUTE_PATH := "res://data/route.json"
-const TRAFFIC_PATH := "res://data/traffic.json"
+## 玩家選的路線包和車種包裡的設定。
 
 
 static func load_train() -> Dictionary:
-	return _load_json(TRAIN_PATH)
+	return Packs.read(Packs.TRAINS, RunConditions.train)
 
 
 static func load_route() -> Dictionary:
-	return _load_json(ROUTE_PATH)
+	return Packs.read(Packs.ROUTES, RunConditions.route)
 
 
 ## 依玩家選的起站和訖站準備好的路線。
@@ -20,8 +16,10 @@ static func load_run_route() -> Dictionary:
 	return RoutePlan.route_for(load_route(), RunConditions.from_station, RunConditions.to_station)
 
 
+## 每一種車在每一段路線各有自己的最佳紀錄。內建的車種沿用原本的名稱。
 static func record_key() -> String:
-	return RoutePlan.record_key(RunConditions.ROUTE_KEY, load_route(), RunConditions.from_station, RunConditions.to_station)
+	var key := RoutePlan.record_key(RunConditions.route, load_route(), RunConditions.from_station, RunConditions.to_station)
+	return key if RunConditions.train == Packs.DEFAULT_TRAIN else "%s@%s" % [key, RunConditions.train]
 
 
 static func load_run_traffic() -> Dictionary:
@@ -29,13 +27,4 @@ static func load_run_traffic() -> Dictionary:
 
 
 static func load_traffic() -> Dictionary:
-	return _load_json(TRAFFIC_PATH)
-
-
-static func _load_json(path: String) -> Dictionary:
-	var text := FileAccess.get_file_as_string(path)
-	var parsed: Variant = JSON.parse_string(text)
-	if parsed is Dictionary:
-		return parsed
-	push_error("無法讀取設定檔：%s" % path)
-	return {}
+	return Packs.read_json(Packs.route_file(RunConditions.route, "traffic.json"))

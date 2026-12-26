@@ -29,7 +29,6 @@
             android:exported="true"
             android:launchMode="singleInstancePerTask"
             android:resizeableActivity="true"
-            android:screenOrientation="userLandscape"
             android:supportsPictureInPicture="true"
             android:theme="@style/GodotAppSplashTheme"
             android:windowSoftInputMode="adjustResize">

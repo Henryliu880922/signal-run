@@ -40,6 +40,7 @@ func _init() -> void:
 	_test_holds()
 	_test_camera()
 	_test_settings_backup()
+	_test_packs()
 	_test_dashboard()
 	_test_auto_quality()
 	_test_device()
@@ -738,6 +739,7 @@ func _test_settings_backup() -> void:
 	var before := GameSettings.to_backup()
 	Quality.choose("fine")
 	Enhance.choice = "full"
+	StationSound.style = "japan"
 	GameSettings.is_fps_shown = true
 	GameSettings.fps_limit = "30"
 	GameSettings.is_map_shown = false
@@ -759,8 +761,10 @@ func _test_settings_backup() -> void:
 	DirAccess.remove_absolute(Records.PATH)
 	_check(GameSettings.restore(backup) and GameSettings.is_fps_shown and Engine.max_fps == 30 and Quality.level() == "fine" and RunConditions.weather_choice == "rain" and RunConditions.time_choice == "night" and RunConditions.from_station == 2 and RunConditions.to_station == 0 and Records.best("test") == 80 and Records.runs().size() == 2 and Records.runs()[1] == run, "備份可以完整還原設定、最佳紀錄和每趟成績")
 	_check(Enhance.choice == "full", "備份也會記住畫質增強")
+	_check(StationSound.style == "japan", "備份也會記住廣播風格")
 	GameSettings.restore(before)
 	_check(Enhance.choice == Enhance.DEFAULT, "畫質增強預設是關")
+	_check(StationSound.style == "metro", "廣播預設是台灣捷運風格")
 	var plain := Environment.new()
 	var stage := Node.new()
 	Enhance.add_to(stage, plain)
@@ -799,6 +803,40 @@ func _advice_after(fps: float, seconds: float) -> Array:
 		if advice != FrameWatch.Advice.KEEP:
 			return [advice, i / fps]
 	return [FrameWatch.Advice.KEEP, seconds]
+
+
+func _test_packs() -> void:
+	var broken := ""
+	for key: String in Packs.all(Packs.ROUTES):
+		RunConditions.choose_route(key)
+		var stations: Array = GameData.load_route()["stations"]
+		if RunConditions.to_station != stations.size() - 1 or GameData.load_traffic().is_empty():
+			broken += " %s" % key
+		for station: Dictionary in stations:
+			for language in StationSound.LANGUAGES:
+				for kind: String in StationSound.TEXT:
+					var file := Packs.route_file(key, "voices/%s%s_%s.wav" % [language, kind, station["voice"]])
+					if not ResourceLoader.exists(file):
+						broken += " " + file
+	for key: String in Packs.all(Packs.TRAINS):
+		if not Packs.read(Packs.TRAINS, key).has("max_speed_kmh"):
+			broken += " %s" % key
+	_check(broken.is_empty(), "每個路線包和車種包都完整%s" % broken)
+	var orders := []
+	for style: String in StationSound.STYLES:
+		var languages: Array = StationSound.STYLES[style]["order"].duplicate()
+		languages.sort()
+		orders.append(languages)
+	_check(orders == [["", "en_", "zh_"], ["", "en_", "zh_"]] and ResourceLoader.exists(SoundBox.FOLDER + StationSound.MELODY + ".wav"), "每種廣播風格都會播三種語言，到站音樂也在")
+	RunConditions.choose_route(Packs.DEFAULT_ROUTE)
+	_check(GameData.record_key() == "demo", "內建的路線和車種沿用原本的最佳紀錄")
+	RunConditions.train = "other"
+	_check(GameData.record_key() == "demo@other", "別的車種有自己的最佳紀錄")
+	RunConditions.train = Packs.DEFAULT_TRAIN
+	var kept := GameSettings.to_backup()
+	GameSettings.restore('{"app":"signal-run","format":1,"settings":{"route":"gone","train":"gone","from":1,"to":0},"best":{}}')
+	_check(RunConditions.route == "demo" and RunConditions.train == "commuter" and RunConditions.from_station == 0 and RunConditions.to_station == 2, "備份裡的路線沒有安裝時，維持原本的選擇")
+	GameSettings.restore(kept)
 
 
 func _test_auto_quality() -> void:
@@ -1051,6 +1089,8 @@ func _test_dashboard() -> void:
 
 
 func _test_device() -> void:
+	_check(not Device.is_large(Vector2i(2400, 1080), 420) and Device.is_large(Vector2i(1600, 2560), 320) and Device.is_large(Vector2i(2208, 1840), 420), "手機固定橫向，平板和摺疊機可以轉")
+	_check(is_equal_approx(CameraRig.fov_for(55.0, 720.0), 55.0) and is_equal_approx(CameraRig.fov_for(55.0, 600.0), 55.0) and CameraRig.fov_for(55.0, 960.0) > 65.0, "畫面比較方時上下看得更多，手機不變")
 	Quality.choose("smooth")
 	_check(Quality.scale_for(1080) < 0.6 and Quality.scale_for(480) == 1.0 and Quality.is_simple(), "流暢畫質在高解析度的手機上會縮小 3D 畫面")
 	var cheap_rain := RainGlass.new()
@@ -1059,7 +1099,7 @@ func _test_device() -> void:
 	var missing := 0
 	for file: String in ["next_kitayama", "arriving_hashimoto", "arrived_hashimoto_last", "arriving_takahama", "doors_closing"]:
 		for language in StationSound.LANGUAGES:
-			missing += 0 if ResourceLoader.exists(SoundBox.FOLDER + language + file + ".wav") else 1
+			missing += 0 if ResourceLoader.exists((SoundBox.FOLDER if file == "doors_closing" else Packs.route_file("demo", "voices/")) + language + file + ".wav") else 1
 	_check(missing == 0, "日文、中文和英文廣播都有")
 	var expected := {
 		"Adreno (TM) 740": "fine", "Adreno (TM) 830": "fine", "Adreno (TM) 650": "fine", "Adreno (TM) 642L": "standard", "Adreno (TM) 710": "standard",

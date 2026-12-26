@@ -599,6 +599,7 @@ theme_override_font_sizes/font_size = 20
 text = ""
 
 [node name="MessagePlace" type="MarginContainer" parent="Hud/SafeArea"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 8

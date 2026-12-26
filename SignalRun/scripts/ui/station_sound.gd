@@ -10,19 +10,33 @@ const VOICE_LEVEL := 0.75
 const CROWD_NEAR_M := 110.0
 const CROSSING_NEAR_M := 260.0
 const SOUND_SPEED_MPS := 340.0
-## 日文之後接著播中文和英文，檔名前面多這幾個字。
+## 每種語言的檔名前面多這幾個字，日文沒有。
 const LANGUAGES: Array[String] = ["", "zh_", "en_"]
+## 廣播的風格：先播哪種語言，快到站時有沒有音樂。
+const STYLES := {
+	"metro": {"name": "台灣捷運", "order": ["zh_", "en_", ""], "melody": true},
+	"japan": {"name": "日本", "order": ["", "zh_", "en_"], "melody": false},
+}
+const MELODY := "arrival_melody"
+## 一句播完，停一下再播下一句。錄音頭尾另有約 0.4 秒空白，加起來是兩秒。音樂後面很快就接廣播。
+const GAP_S := 1.6
+const MELODY_GAP_S := 0.5
 const TEXT := {
 	"next": "廣播：下一站，%s",
 	"arriving": "廣播：即將抵達%s，左側開門",
 	"arrived": "廣播：%s到了",
 }
 
+## 在設定裡選的廣播風格。
+static var style := "metro"
+
 var _voices := {}
 ## 已經播過的廣播，每一站各一次。
 var _said := {}
 var _queue: Array[String] = []
 var _speaking: AudioStreamPlayer
+## 下一句還要等幾秒。
+var _wait_s := 0.0
 var _route: Route
 ## 開車前選的訖站，廣播會說是終點。
 var _last_station: int
@@ -31,7 +45,8 @@ var _last_station: int
 func _ready() -> void:
 	add_loops(["crossing", "passing", "crowd"])
 	add_shots(["door_open", "door_close"], 1)
-	_load_voice("doors_closing")
+	_load_voice("doors_closing", FOLDER)
+	_voices[MELODY] = _add_player(MELODY, 1)
 
 
 func start_from(session: DriveSession) -> void:
@@ -39,12 +54,12 @@ func start_from(session: DriveSession) -> void:
 	_last_station = _route.last_station
 	for i in range(_route.first_station + 1, _route.stations.size()):
 		for kind: String in TEXT:
-			_load_voice(_file_for(kind, i))
+			_load_voice(_file_for(kind, i), Packs.route_file(RunConditions.route, "voices/"))
 	session.platform.doors_changed.connect(_on_doors_changed)
 
 
 func update_from(session: DriveSession, delta: float) -> void:
-	_update_announcements(session)
+	_update_announcements(session, delta)
 	_update_crossings(session, delta)
 	var player_m := session.train.position_m
 	var passing := 0.0
@@ -58,10 +73,13 @@ func update_from(session: DriveSession, delta: float) -> void:
 	set_loop("crowd", crowd * (0.12 + 0.2 * session.platform.opening), 1.0, delta)
 
 
-func _update_announcements(session: DriveSession) -> void:
+func _update_announcements(session: DriveSession, delta: float) -> void:
 	if _speaking != null and not _speaking.playing:
+		_wait_s = MELODY_GAP_S if _speaking == _voices[MELODY] else GAP_S
 		_speaking = null
-	if _speaking == null and not _queue.is_empty():
+	elif _speaking == null:
+		_wait_s = maxf(0.0, _wait_s - delta)
+	if _speaking == null and _wait_s <= 0.0 and not _queue.is_empty():
 		_speaking = _voices[_queue.pop_front()]
 		_speaking.volume_db = linear_to_db(VOICE_LEVEL)
 		_speaking.play()
@@ -80,17 +98,20 @@ func _announce(kind: String, station: int) -> void:
 	if _said.has(file) or not _voices.has(file):
 		return
 	_said[file] = true
+	if kind == "arriving" and STYLES[style]["melody"]:
+		_queue.append(MELODY)
 	_speak(file)
 	announced.emit(TEXT[kind] % _route.stations[station]["name"])
 
 
-func _load_voice(file: String) -> void:
+## 站名廣播在路線包裡，每條路線都一樣的在共用的聲音裡。
+func _load_voice(file: String, folder: String) -> void:
 	for language in LANGUAGES:
-		_voices[language + file] = _add_player(language + file, 1)
+		_voices[language + file] = _add_player(language + file, 1, folder)
 
 
 func _speak(file: String) -> void:
-	for language in LANGUAGES:
+	for language: String in STYLES[style]["order"]:
 		_queue.append(language + file)
 
 

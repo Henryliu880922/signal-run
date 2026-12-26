@@ -13,6 +13,7 @@ signal continue_requested
 signal pantograph_requested
 signal turn_back_requested
 
+const MESSAGE_ABOVE_BOTTOM := 180
 const NORMAL := Color("ffffff")
 const WARNING := Color("ff6b5e")
 const LIMIT_NOTICE_M := 600.0
@@ -27,6 +28,8 @@ const MAP_ABOVE_BUTTONS := 94.0
 const CURTAIN_S := 0.6
 
 var _message_left := 0.0
+## 平板、摺疊機或直著拿，畫面比手機橫放時高。
+var _is_tall := false
 var _is_cab_view := true
 
 @onready var controller: MasterController = %MasterController
@@ -64,6 +67,8 @@ var _is_cab_view := true
 
 
 func _ready() -> void:
+	_fit_to_screen()
+	get_viewport().size_changed.connect(_fit_to_screen)
 	%PauseButton.pressed.connect(set_paused.bind(true))
 	%ResumeButton.pressed.connect(set_paused.bind(false))
 	%PauseRestart.pressed.connect(restart_requested.emit)
@@ -90,6 +95,13 @@ func _ready() -> void:
 	_result.hide()
 	_fps.visible = GameSettings.is_fps_shown
 	show_conditions()
+
+
+## 畫面比較方時，駕駛室留在正中間。提示跟著往上，才不會蓋住儀表板。
+func _fit_to_screen() -> void:
+	var extra := get_viewport().get_visible_rect().size.y - CameraRig.SCREEN_HEIGHT
+	_is_tall = extra > 1.0
+	%MessagePlace.add_theme_constant_override("margin_bottom", MESSAGE_ABOVE_BOTTOM + roundi(maxf(0.0, extra) / 2.0))
 
 
 func _process(delta: float) -> void:
@@ -290,7 +302,8 @@ func _describe_allowance(session: DriveSession) -> String:
 	if allowance <= 0:
 		return ""
 	var cause := "故障" if session.holds == null or session.holds.allowance_s <= 0.0 else "號誌" if session.faults.allowance_s <= 0.0 else "號誌故障"
-	return "　%s延誤 +%d 秒" % [cause, allowance]
+	# 畫面高的時候換行，免得蓋到前窗上方的開關。
+	return "%s%s延誤 +%d 秒" % ["\n" if _is_tall else "　", cause, allowance]
 
 
 func _describe_adjustment(distance: float) -> String:

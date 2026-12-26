@@ -91,11 +91,14 @@ static func _current() -> Dictionary:
 	return {
 		"quality": Quality.choice,
 		"enhance": Enhance.choice,
+		"announce": StationSound.style,
 		"show_fps": is_fps_shown,
 		"fps_limit": fps_limit,
 		"show_map": is_map_shown,
 		"map_box": [map_window.position.x, map_window.position.y, map_window.size.x, map_window.size.y],
 		"map_span": map_span_m,
+		"route": RunConditions.route,
+		"train": RunConditions.train,
 		"weather": RunConditions.weather_choice,
 		"time": RunConditions.time_choice,
 		"traffic": RunConditions.traffic,
@@ -110,6 +113,7 @@ static func _current() -> Dictionary:
 static func _use(saved: Dictionary) -> void:
 	Quality.choice = _known(saved.get("quality"), Quality.options(), Quality.choice)
 	Enhance.choice = _known(saved.get("enhance"), Enhance.LEVELS, Enhance.choice)
+	StationSound.style = _known(saved.get("announce"), StationSound.STYLES, StationSound.style)
 	if saved.get("show_fps") is bool:
 		is_fps_shown = saved["show_fps"]
 	if saved.get("show_map") is bool:
@@ -122,13 +126,19 @@ static func _use(saved: Dictionary) -> void:
 	apply_fps_limit()
 	RunConditions.weather_choice = _known(saved.get("weather"), RunConditions.WEATHERS.merged(RunConditions.RANDOM_OPTION), RunConditions.weather_choice)
 	RunConditions.time_choice = _known(saved.get("time"), RunConditions.TIMES.merged(RunConditions.RANDOM_OPTION), RunConditions.time_choice)
+	# 還原的裝置可能沒有裝同一包，那就維持原樣。
+	var route := _known(saved.get("route"), Packs.all(Packs.ROUTES), RunConditions.route)
+	if route != RunConditions.route:
+		RunConditions.choose_route(route)
+	RunConditions.train = _known(saved.get("train"), Packs.all(Packs.TRAINS), RunConditions.train)
 	RunConditions.traffic = _known(saved.get("traffic"), GameData.load_traffic(), RunConditions.traffic)
 	RunConditions.start_choice = _known(saved.get("start"), RunConditions.STARTS, RunConditions.start_choice)
 	RunConditions.fault_choice = _known(saved.get("faults"), RunConditions.FAULTS, RunConditions.fault_choice)
 	var count: int = GameData.load_route()["stations"].size()
 	var from := _station(saved.get("from"), count)
 	var to := _station(saved.get("to"), count)
-	if from >= 0 and to >= 0 and from != to:
+	# 存下來的車站編號只適用於同一條路線。
+	if from >= 0 and to >= 0 and from != to and saved.get("route", Packs.DEFAULT_ROUTE) == RunConditions.route:
 		RunConditions.from_station = from
 		RunConditions.to_station = to
 

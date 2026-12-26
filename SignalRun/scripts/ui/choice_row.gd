@@ -7,7 +7,12 @@ signal chosen(key: String)
 var _buttons := {}
 
 
+## 可以重複呼叫，舊的按鈕會換掉。
 func setup(options: Dictionary, selected: String) -> void:
+	for old: Button in _buttons.values():
+		remove_child(old)
+		old.queue_free()
+	_buttons.clear()
 	var group := ButtonGroup.new()
 	for key: String in options:
 		var button := Button.new()

@@ -48,9 +48,6 @@ const FAULTS := {
 	"off": {"name": "關"},
 }
 
-## 目前只有一條路線。
-const ROUTE_KEY := "demo"
-
 ## 選單上的「隨機」，每一局開始時才抽。
 const RANDOM := "random"
 const RANDOM_OPTION := { RANDOM: {"name": "隨機"} }
@@ -63,7 +60,10 @@ static var fault_choice := "on"
 ## 這一局實際的天氣和時間。
 static var weather := "clear"
 static var time := "day"
-## 對應 data/traffic.json 裡的項目。
+## 選的路線包和車種包。
+static var route := Packs.DEFAULT_ROUTE
+static var train := Packs.DEFAULT_TRAIN
+## 對應路線包 traffic.json 裡的項目。
 static var traffic := "clear"
 ## 起站和訖站在 route.json 裡的編號。
 static var from_station := 0
@@ -74,6 +74,16 @@ static var is_from_yard := false
 static var is_cold := false
 ## 換端往回開時，時鐘接著走，不從頭開始。
 static var clock_shift_s := 0.0
+
+
+## 換路線時，起訖站改成全程，路況沒有的話用第一種。
+static func choose_route(key: String) -> void:
+	route = key
+	from_station = 0
+	to_station = (GameData.load_route()["stations"] as Array).size() - 1
+	var kinds := GameData.load_traffic().keys()
+	if not kinds.has(traffic):
+		traffic = kinds[0]
 
 
 ## 每一局開始前呼叫：選「隨機」的項目重新抽一次。
@@ -99,8 +109,8 @@ static func turn_back(now_s: float, is_shut_down := false) -> void:
 	to_station = from_station
 	from_station = end
 	is_from_yard = true
-	var route := GameData.load_run_route()
-	var start_s: float = route["stations"][route["first"]]["depart_s"] - Yard.LEAD_S
+	var plan := GameData.load_run_route()
+	var start_s: float = plan["stations"][plan["first"]]["depart_s"] - Yard.LEAD_S
 	clock_shift_s += snappedf(now_s + Yard.CHANGE_ENDS_S - start_s, 10.0)
 
 

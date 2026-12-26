@@ -128,6 +128,23 @@ layout_mode = 2
 theme_override_constants/separation = 12
 script = ExtResource("3")
 
+[node name="TrainLine" type="HBoxContainer" parent="SetupPage/Box"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SetupPage/Box/TrainLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "車種"
+
+[node name="TrainRow" type="HBoxContainer" parent="SetupPage/Box/TrainLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
 [node name="StationLine" type="HBoxContainer" parent="SetupPage/Box"]
 layout_mode = 2
 theme_override_constants/separation = 24
@@ -281,7 +298,7 @@ theme_override_styles/panel = SubResource("panel")
 [node name="Box" type="VBoxContainer" parent="SettingsPanel/Center/Panel"]
 custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 8
 
 [node name="Heading" type="Label" parent="SettingsPanel/Center/Panel/Box"]
 layout_mode = 2
@@ -332,6 +349,21 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
 theme_override_font_sizes/font_size = 22
 text = ""
+
+[node name="AnnounceLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/AnnounceLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "廣播風格"
+
+[node name="AnnounceRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/AnnounceLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
 
 [node name="DeviceLabel" type="Label" parent="SettingsPanel/Center/Panel/Box"]
 unique_name_in_owner = true
