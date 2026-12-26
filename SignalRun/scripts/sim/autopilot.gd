@@ -22,7 +22,7 @@ const LOOK_AHEAD_M := 1500.0
 const HOLD_NOTCH := -4
 const DOOR_WAIT_S := 1.0
 ## 故障時，每個開關之間像人一樣停頓一下。
-const REPAIR_S := 2.0
+const REPAIR_S := 5.0
 
 var _wait_s := 0.0
 var _door_wait_s := 0.0

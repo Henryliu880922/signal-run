@@ -12,6 +12,11 @@ const NAMES := {
 	Kind.BREAKER: "斷路器跳脫", Kind.PANTOGRAPH: "集電弓掉下來", Kind.AIR: "空氣管漏氣",
 	Kind.DOOR: "車門夾到東西", Kind.HEADLIGHT: "前燈熄滅",
 }
+## 儀表故障燈上的字。
+const LAMPS := {
+	Kind.BREAKER: "斷路器跳脫", Kind.PANTOGRAPH: "集電弓故障", Kind.AIR: "空氣管漏氣",
+	Kind.DOOR: "車門故障", Kind.HEADLIGHT: "前燈故障",
+}
 const STEPS := {
 	Kind.BREAKER: [Startup.Step.BREAKERS_ON, Startup.Step.PANTOGRAPH_UP],
 	Kind.PANTOGRAPH: [Startup.Step.PANTOGRAPH_UP],
@@ -19,13 +24,13 @@ const STEPS := {
 	Kind.DOOR: [Startup.Step.CLOSE_AGAIN],
 	Kind.HEADLIGHT: [Startup.Step.HEADLIGHT_RESET],
 }
-## 每一站之間發生故障的機率。
-const CHANCE := 0.6
+## 第一段路一定會遇到故障，之後每一站之間再發生的機率。
+const CHANCE := 0.8
 ## 離上一站至少這麼遠、離下一站還有這麼遠才會發生，避開起步和進站。
 const AFTER_START_M := 500.0
 const BEFORE_STOP_M := 900.0
-## 到了預定位置還不適合發生時，再等這麼遠，超過就算了。
-const WINDOW_M := 300.0
+## 到了預定位置時如果正好在減速或等紅燈，就等車子跑起來再發生。離下一站不到這麼遠時，留到過站之後。
+const LATEST_BEFORE_STOP_M := 600.0
 const MIN_SPEED_MPS := 8.0
 ## 除了排除的時間，減速和重新加速也會多花時間。
 const LOSS_S := { Kind.BREAKER: 15.0, Kind.PANTOGRAPH: 10.0, Kind.AIR: 55.0, Kind.DOOR: 5.0, Kind.HEADLIGHT: 0.0 }
@@ -42,23 +47,23 @@ var _on_line: Array[Dictionary] = []
 ## 會夾到東西的車站編號。
 var _door_stations: Array[int] = []
 var _active_s := 0.0
+var _route: Route
 
 
-## is_dark 是天黑要開前燈，is_from_yard 是會先到起站載客。
-func plan(route: Route, random: RandomNumberGenerator, is_dark: bool, is_from_yard: bool) -> void:
+## is_dark 是天黑要開前燈。
+func plan(route: Route, random: RandomNumberGenerator, is_dark: bool) -> void:
 	var sections := route.last_station - route.first_station
-	var sure := random.randi_range(1, sections)
+	_route = route
 	var last := Kind.NONE
 	for i in range(1, sections + 1):
-		# 至少會有一段發生故障。
-		if i != sure and random.randf() > CHANCE:
+		if i > 1 and random.randf() > CHANCE:
 			continue
 		var from := route.first_station + i - 1
 		var kinds := [Kind.BREAKER, Kind.PANTOGRAPH, Kind.AIR]
 		if is_dark:
 			kinds.append(Kind.HEADLIGHT)
-		# 從起站直接出發時，車門本來就關著。
-		if i > 1 or is_from_yard:
+		# 第一段的故障在路上發生，讓每一局都很快遇到。
+		if i > 1:
 			kinds.append(Kind.DOOR)
 		kinds.erase(last)
 		last = kinds[random.randi_range(0, kinds.size() - 1)]
@@ -109,8 +114,7 @@ func reset_headlight() -> void:
 func _watch_line(train: TrainSim, power: PowerSupply) -> void:
 	if _on_line.is_empty() or train.position_m < _on_line[0]["at_m"]:
 		return
-	if train.position_m > _on_line[0]["at_m"] + WINDOW_M:
-		_on_line.pop_front()
+	if _is_near_station(train.position_m):
 		return
 	if train.speed_mps < MIN_SPEED_MPS or not power.has_contact() or not power.is_raised or train.is_emergency_braking():
 		return
@@ -125,6 +129,15 @@ func _watch_line(train: TrainSim, power: PowerSupply) -> void:
 		Kind.HEADLIGHT:
 			is_headlight_dead = true
 	_start(kind)
+
+
+## 剛離站或快進站時不發生故障。
+func _is_near_station(position_m: float) -> bool:
+	for i in range(_route.first_station, _route.last_station + 1):
+		var ahead: float = _route.stations[i]["position_m"] - position_m
+		if ahead > -AFTER_START_M and ahead < LATEST_BEFORE_STOP_M:
+			return true
+	return false
 
 
 func _start(kind: Kind) -> void:

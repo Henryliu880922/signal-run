@@ -98,12 +98,18 @@ func update_from(session: DriveSession, delta: float) -> void:
 		["回生失效" if session.power.is_regen_lost else "回生煞車", ATS_COLOR if session.power.is_regen_lost else GREEN if session.power.is_regenerating else LAMP_OFF],
 	]
 	_clock_s += delta
+	var is_faulty := session.faults.is_active()
+	# 故障時，最後一個燈換成故障名稱，紅燈一明一暗。
+	if is_faulty:
+		var is_dim := fmod(_clock_s * DOOR_BLINKS_PER_S, 1.0) > 0.6
+		_lamps[-1] = [Faults.LAMPS[session.faults.current], LIMIT_COLOR.darkened(0.35) if is_dim else LIMIT_COLOR]
 	_is_door_pressable = not _is_dark and not session.is_finished and is_door_ready(session.platform)
 	_door = _door_lamp(session.platform)
 	if _is_dark:
 		_door[1] = LAMP_OFF
-		for lamp in _lamps:
-			lamp[1] = LAMP_OFF
+		# 斷路器跳脫時儀表沒電，只有故障燈用電池，還會亮。
+		for i in _lamps.size() - int(is_faulty):
+			_lamps[i][1] = LAMP_OFF
 	queue_redraw()
 
 

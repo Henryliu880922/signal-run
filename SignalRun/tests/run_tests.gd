@@ -1125,6 +1125,21 @@ func _test_faults() -> void:
 			bad += " %d:%s" % [number, happened]
 	_check(bad.is_empty() and seen.size() == 5, "每一局都會遇到故障，五種都出現過，自動駕駛都能排除%s" % bad)
 	_check(worst >= 95, "故障耽誤的時間不扣分（最低 %d 分）" % worst)
+	var early := true
+	for number in 30:
+		var session := DriveSession.new(GameData.load_train(), GameData.load_route(), 1.0, {}, 300 + number, ServicePeriod.OFF_PEAK)
+		session.plan_faults(false)
+		var places := []
+		session.faults.started.connect(func() -> void: places.append(session.train.position_m))
+		# 到了預定位置時開得太慢，等開快了再發生。
+		session.train.position_m = 950.0
+		session.train.speed_mps = 2.0
+		session.faults.update(session.train, session.power, session.platform, DT)
+		early = early and places.is_empty()
+		session.train.speed_mps = 15.0
+		session.faults.update(session.train, session.power, session.platform, DT)
+		early = early and places == [950.0]
+	_check(early, "第一段路一定會遇到故障，錯過時會延後，不會消失")
 	var calm := DriveSession.new(GameData.load_train(), GameData.load_route(), 1.0, {}, 100, ServicePeriod.OFF_PEAK)
 	_run_automatically(calm)
 	_check(calm.faults.allowance_s == 0.0, "關掉隨機故障就不會發生")

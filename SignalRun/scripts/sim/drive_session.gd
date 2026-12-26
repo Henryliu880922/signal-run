@@ -105,7 +105,7 @@ func _start_from_yard() -> void:
 
 ## 這一局會有隨機故障。
 func plan_faults(is_dark: bool) -> void:
-	faults.plan(route, _random, is_dark, is_from_yard)
+	faults.plan(route, _random, is_dark)
 
 
 ## 斷路器和集電弓都關著，要先啟動才能開。
