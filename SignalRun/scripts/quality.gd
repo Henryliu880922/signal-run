@@ -2,20 +2,20 @@ class_name Quality
 extends RefCounted
 ## 畫質的三個等級，也可以選「自動」，依這支裝置跑得順不順來決定。解析度只影響 3D 畫面，文字和按鈕一樣清楚。
 
-## lines 是 3D 畫面最多畫幾條線高，螢幕比較細時會先縮小再放大。simple 是用省力的打光和材質，view_m 是看得到多遠，rain 是雨滴數量，
+## lines 是 3D 畫面最多畫幾條線高，螢幕比較細時會先縮小再放大。sharp_lines 是開了畫質增強時的線高。simple 是用省力的打光和材質，view_m 是看得到多遠，rain 是雨滴數量，
 ## bumps 是表面凹凸，weeds_m 是看得到多遠的雜草。
 const LEVELS := {
 	"smooth": {
 		"name": "流暢", "note": "3D 畫面較粗、看得較近，手機比較不會卡和發熱",
-		"lines": 540, "simple": true, "view_m": 450.0, "rain": 350, "bumps": false, "weeds_m": 0.0, "msaa": Viewport.MSAA_DISABLED, "shadows": false,
+		"lines": 540, "sharp_lines": 720, "simple": true, "view_m": 450.0, "rain": 350, "bumps": false, "weeds_m": 0.0, "msaa": Viewport.MSAA_DISABLED, "shadows": false,
 	},
 	"standard": {
 		"name": "標準", "note": "畫面和順暢度平衡",
-		"lines": 900, "simple": false, "view_m": 700.0, "rain": 700, "bumps": true, "weeds_m": 90.0, "msaa": Viewport.MSAA_DISABLED, "shadows": false,
+		"lines": 900, "sharp_lines": 1080, "simple": false, "view_m": 700.0, "rain": 700, "bumps": true, "weeds_m": 90.0, "msaa": Viewport.MSAA_DISABLED, "shadows": false,
 	},
 	"fine": {
 		"name": "精緻", "note": "有影子、邊緣平滑、看得更遠，比較耗電",
-		"lines": 1440, "simple": false, "view_m": 1000.0, "rain": 1000, "bumps": true, "weeds_m": 160.0, "msaa": Viewport.MSAA_4X, "shadows": true,
+		"lines": 1440, "sharp_lines": 1440, "simple": false, "view_m": 1000.0, "rain": 1000, "bumps": true, "weeds_m": 160.0, "msaa": Viewport.MSAA_4X, "shadows": true,
 	},
 }
 const DEFAULT := "standard"
@@ -113,12 +113,15 @@ static func sun_factor() -> float:
 
 ## 螢幕越細，3D 畫面縮得越多，手機才畫得完。
 static func scale_for(window_height: int) -> float:
-	return clampf(float(LEVELS[level()]["lines"]) / maxi(window_height, 1), 0.25, 1.0)
+	return clampf(float(LEVELS[level()]["lines" if Enhance.choice == "off" else "sharp_lines"]) / maxi(window_height, 1), 0.25, 1.0)
 
 
 static func apply(viewport: Viewport, sun: DirectionalLight3D) -> void:
 	viewport.scaling_3d_scale = scale_for(viewport.get_window().size.y)
-	viewport.msaa_3d = LEVELS[level()]["msaa"]
+	var is_enhanced := Enhance.choice != "off"
+	# 增強時由 Enhance 自己放大，要拿到沒有糊過的點。
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_NEAREST if is_enhanced else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.msaa_3d = maxi(LEVELS[level()]["msaa"], Viewport.MSAA_2X if is_enhanced else Viewport.MSAA_DISABLED) as Viewport.MSAA
 	sun.shadow_enabled = LEVELS[level()]["shadows"]
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = SHADOW_M

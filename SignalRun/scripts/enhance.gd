@@ -1,10 +1,10 @@
 class_name Enhance
 extends CanvasLayer
-## 畫質增強：3D 畫面畫好之後再處理一次，磨平鋸齒、讓它更清楚、顏色更鮮明，燈光可以加上光暈。和「畫質」分開選。
+## 畫質增強：3D 畫面畫細一點，放大時順著邊緣的方向補，看起來更清楚、顏色更鮮明，燈光可以加上光暈。和「畫質」分開選。
 
 const LEVELS := {
 	"off": {"name": "關", "note": "原本的畫面，最順暢"},
-	"clear": {"name": "清晰", "note": "磨平鋸齒、更鮮明，較耗效能", "glow": false},
+	"clear": {"name": "清晰", "note": "線條和遠處更清楚，較耗效能", "glow": false},
 	"full": {"name": "清晰＋光暈", "note": "燈光會暈開，最耗效能", "glow": true},
 }
 const DEFAULT := "off"
@@ -30,8 +30,11 @@ static func describe() -> String:
 	return LEVELS[choice]["note"]
 
 
-## 每一局開始時呼叫。選「關」時什麼都不加，完全不用效能。
+## 每一局開始和途中改設定時呼叫。選「關」時什麼都不加，完全不用效能。
 static func add_to(game: Node, environment: Environment) -> void:
+	for old in game.get_children():
+		if old is Enhance:
+			old.free()
 	environment.glow_enabled = choice != "off" and LEVELS[choice]["glow"]
 	if choice == "off":
 		return
@@ -57,7 +60,7 @@ func _ready() -> void:
 	update_step()
 
 
-## 視窗大小或畫質改變後，重新算 3D 畫面的一點有多大。
+## 視窗大小或畫質改變後，重新算 3D 畫面實際畫了幾點。
 func update_step() -> void:
-	var drawn := Vector2(get_window().size) * get_viewport().scaling_3d_scale
-	_material.set_shader_parameter("step_uv", Vector2.ONE / drawn.max(Vector2.ONE))
+	var drawn := (Vector2(get_window().size) * get_viewport().scaling_3d_scale).floor()
+	_material.set_shader_parameter("drawn", drawn.max(Vector2.ONE))

@@ -5,7 +5,7 @@
 [ext_resource type="Script" path="res://scripts/ui/choice_row.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="4"]
 [ext_resource type="Texture2D" path="res://assets/icons/settings.svg" id="5"]
-[ext_resource type="Script" path="res://scripts/ui/backup_picker.gd" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/settings_panel.tscn" id="settings"]
 [ext_resource type="Script" path="res://scripts/ui/records_panel.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/ui/version_mark.gd" id="mark"]
 
@@ -83,6 +83,15 @@ size_flags_horizontal = 0
 focus_mode = 0
 theme_override_font_sizes/font_size = 30
 text = "遊戲紀錄"
+
+[node name="QuitButton" type="Button" parent="TitlePage/Row/Texts"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 30
+text = "離開遊戲"
 
 [node name="SetupPage" type="CenterContainer" parent="."]
 unique_name_in_owner = true
@@ -276,187 +285,10 @@ theme_override_font_sizes/font_size = 20
 text = "設定"
 expand_icon = true
 
-[node name="SettingsPanel" type="ColorRect" parent="."]
+[node name="SettingsPanel" parent="." instance=ExtResource("settings")]
 unique_name_in_owner = true
 visible = false
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-color = Color(0.02, 0.03, 0.06, 0.6)
-
-[node name="Center" type="CenterContainer" parent="SettingsPanel"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-
-[node name="Panel" type="PanelContainer" parent="SettingsPanel/Center"]
-layout_mode = 2
-theme_override_styles/panel = SubResource("panel")
-
-[node name="Box" type="VBoxContainer" parent="SettingsPanel/Center/Panel"]
-custom_minimum_size = Vector2(640, 0)
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Heading" type="Label" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 38
-text = "設定"
-
-[node name="QualityLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/QualityLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "畫質"
-
-[node name="QualityRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/QualityLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="QualityNote" type="Label" parent="SettingsPanel/Center/Panel/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
-theme_override_font_sizes/font_size = 22
-text = ""
-
-[node name="EnhanceLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "畫質增強"
-
-[node name="EnhanceRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="EnhanceNote" type="Label" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
-theme_override_font_sizes/font_size = 22
-text = ""
-
-[node name="AnnounceLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/AnnounceLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "廣播風格"
-
-[node name="AnnounceRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/AnnounceLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="DeviceLabel" type="Label" parent="SettingsPanel/Center/Panel/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
-theme_override_font_sizes/font_size = 24
-text = ""
-
-[node name="FpsLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "顯示 FPS"
-
-[node name="FpsRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="LimitLabel" type="Label" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "FPS 上限"
-
-[node name="FpsLimitRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="BackupLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "備份"
-
-[node name="BackupButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 60)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 26
-text = "存成檔案"
-
-[node name="RestoreButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 60)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 26
-text = "從檔案還原"
-
-[node name="BackupNote" type="Label" parent="SettingsPanel/Center/Panel/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
-theme_override_font_sizes/font_size = 22
-text = ""
-
-[node name="VersionLabel" type="Label" parent="SettingsPanel/Center/Panel/Box"]
-unique_name_in_owner = true
-layout_mode = 2
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 20
-text = ""
-
-[node name="BottomLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 14
-
-[node name="PrivacyButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BottomLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 60)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 24
-text = "隱私權政策"
-
-[node name="CloseSettings" type="Button" parent="SettingsPanel/Center/Panel/Box/BottomLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 76)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-theme_override_font_sizes/font_size = 32
-text = "關閉"
 
 [node name="RecordsPanel" type="ColorRect" parent="."]
 unique_name_in_owner = true
@@ -529,9 +361,54 @@ focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = "關閉"
 
-[node name="BackupPicker" type="Node" parent="."]
+[node name="QuitPanel" type="ColorRect" parent="."]
 unique_name_in_owner = true
-script = ExtResource("6")
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.06, 0.6)
+
+[node name="Center" type="CenterContainer" parent="QuitPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="QuitPanel/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Box" type="VBoxContainer" parent="QuitPanel/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="Heading" type="Label" parent="QuitPanel/Center/Panel/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 38
+text = "要離開遊戲嗎？"
+
+[node name="Buttons" type="HBoxContainer" parent="QuitPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="StayButton" type="Button" parent="QuitPanel/Center/Panel/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "留下"
+
+[node name="LeaveButton" type="Button" parent="QuitPanel/Center/Panel/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "離開"
 
 [node name="VersionMark" type="CanvasLayer" parent="."]
 script = ExtResource("mark")

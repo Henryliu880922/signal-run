@@ -25,7 +25,7 @@ android {
         applicationId = "com.signalrun.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
+        versionCode = 5
         versionName = "0.0.1-PreRelease"
 
         ndk {
@@ -77,6 +77,8 @@ android {
         jniLibs {
             // Godot needs compressed native libraries on Android 10 and older.
             useLegacyPackaging = true
+            // Godot ships these already stripped, so package them as they are without a warning.
+            keepDebugSymbols += listOf("**/libgodot_android.so", "**/libc++_shared.so")
         }
     }
 }

@@ -40,6 +40,7 @@ func _init() -> void:
 	_test_holds()
 	_test_camera()
 	_test_settings_backup()
+	await _test_settings_while_driving()
 	_test_packs()
 	_test_dashboard()
 	_test_auto_quality()
@@ -730,6 +731,66 @@ func _test_autopilot_recovers() -> void:
 	_check(session.train.is_stopped() and session.train.position_m < 600.0 and not session.ats.is_tripped, "太快時交給自動駕駛，會停在紅燈前並完成復位（停在 %.0f 公尺，紅燈在 600）" % session.train.position_m)
 
 
+## 真的開一局，檢查途中改設定，和不同視角聽到的聲音。會用到設定檔，檢查完放回原樣。
+func _test_settings_while_driving() -> void:
+	# 檢查時沒有真的視窗，給它手機橫放的大小。
+	var old_size := root.size
+	root.size = Vector2i(1280, 720)
+	var kept: Variant = FileAccess.get_file_as_bytes(GameSettings.PATH) if FileAccess.file_exists(GameSettings.PATH) else null
+	var before := GameSettings.to_backup()
+	Quality.choose("smooth")
+	Enhance.choice = "off"
+	GameSettings.is_fps_shown = false
+	GameSettings.is_map_shown = false
+	RunConditions.start_choice = "ready"
+	RunConditions.prepare()
+	change_scene_to_file("res://scenes/game.tscn")
+	await process_frame
+	while current_scene == null or not current_scene.is_prepared:
+		await process_frame
+	var game := current_scene
+	var hud: Node = game._hud
+	_check(not hud._auto.visible and not hud._pantograph.visible and not hud._minimap.visible, "駕駛室畫面不重複放開關，地圖先收起來")
+	var ticker: LedTicker = hud._message
+	hud.show_message("測試", 1.0)
+	ticker._process(1.5)
+	var is_running := ticker.visible
+	ticker._process(3.0)
+	_check(is_running and not ticker.visible, "跑馬燈會完整跑過一次才收起來")
+	hud.set_paused(true)
+	hud.get_node("%PauseSettings").pressed.emit()
+	var panel: SettingsPanel = hud.get_node("%SettingsPanel")
+	_check(panel.visible and not panel.get_node("%BackupLine").visible and paused, "暫停時可以打開設定，備份只在主畫面")
+	var layers := func() -> int: return game.get_children().filter(func(node: Node) -> bool: return node is Enhance).size()
+	panel._choose_enhance("clear")
+	panel._choose_enhance("full")
+	_check(layers.call() == 1 and root.scaling_3d_mode == Viewport.SCALING_3D_MODE_NEAREST and game.get_node("%WorldEnvironment").environment.glow_enabled, "途中打開畫質增強會馬上套用")
+	panel._choose_enhance("off")
+	panel._choose_fps("on")
+	_check(layers.call() == 0 and root.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and hud._fps.visible, "途中關掉畫質增強、打開 FPS 會馬上套用")
+	panel.get_node("%CloseSettings").pressed.emit()
+	hud.set_paused(false)
+	var heard := {}
+	for view: int in CameraRig.View.values():
+		while game._rig.view != view:
+			game._rig.next_view()
+		for i in 240:
+			game._station_sound.update_from(game.session, DT, game._rig.view == CameraRig.View.SALOON)
+		await process_frame
+		heard[view] = game._station_sound.is_loop_heard("crowd")
+	_check(heard.keys().all(func(view: int) -> bool: return heard[view] == (view == CameraRig.View.SALOON)), "只有車廂內視角聽得到人說話")
+	paused = false
+	unload_current_scene()
+	root.size = old_size
+	await process_frame
+	GameSettings.restore(before)
+	if kept == null:
+		DirAccess.remove_absolute(GameSettings.PATH)
+	else:
+		var file := FileAccess.open(GameSettings.PATH, FileAccess.WRITE)
+		file.store_buffer(kept)
+
+
 ## 會用到裝置上的設定和紀錄檔，檢查完放回原樣。
 func _test_settings_backup() -> void:
 	var kept := {}
@@ -742,7 +803,7 @@ func _test_settings_backup() -> void:
 	StationSound.style = "japan"
 	GameSettings.is_fps_shown = true
 	GameSettings.fps_limit = "30"
-	GameSettings.is_map_shown = false
+	GameSettings.is_map_shown = true
 	GameSettings.map_window = Rect2(300, 40, 260, 240)
 	GameSettings.map_span_m = 2000.0
 	RunConditions.weather_choice = "rain"
@@ -771,7 +832,7 @@ func _test_settings_backup() -> void:
 	_check(stage.get_child_count() == 0 and not plain.glow_enabled, "畫質增強選「關」時什麼都不加")
 	stage.free()
 	GameSettings.restore(backup)
-	_check(not GameSettings.is_map_shown and GameSettings.map_window == Rect2(300, 40, 260, 240) and GameSettings.map_span_m == 2000.0, "備份也會記住小地圖")
+	_check(GameSettings.is_map_shown and GameSettings.map_window == Rect2(300, 40, 260, 240) and GameSettings.map_span_m == 2000.0, "備份也會記住小地圖")
 	Records.submit("test", 95)
 	Records.add_run(run.merged({"date": "2026-01-04 00:00:00"}, true))
 	GameSettings.restore(backup)

@@ -2,15 +2,10 @@ extends Control
 ## 主畫面。第一層是遊戲名稱，第二層選路線和行車條件，設定按鈕兩層都有。
 
 const GAME_SCENE := "res://scenes/game.tscn"
-const FPS_OPTIONS := { "on": {"name": "開"}, "off": {"name": "關"} }
-const PRIVACY_URL := "https://henryliu880922.github.io/App-policies/signalrun/"
-## 日文語音的授權規定要在遊戲裡標示。
-const VOICE_CREDIT := "月台人聲：HTS Voice \"Mei\"，Nagoya Institute of Technology，CC BY 3.0"
-const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或重新安裝後可以還原"
 
 @onready var _title_page: Control = %TitlePage
 @onready var _setup_page: Control = %SetupPage
-@onready var _settings_panel: Control = %SettingsPanel
+@onready var _settings_panel: SettingsPanel = %SettingsPanel
 @onready var _route_row: ChoiceRow = %RouteRow
 @onready var _train_row: ChoiceRow = %TrainRow
 @onready var _from_row: ChoiceRow = %FromRow
@@ -21,43 +16,21 @@ const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或�
 @onready var _start_row: ChoiceRow = %StartRow
 @onready var _fault_row: ChoiceRow = %FaultRow
 @onready var _route_label: Label = %RouteLabel
-@onready var _version_label: Label = %VersionLabel
-@onready var _quality_row: ChoiceRow = %QualityRow
-@onready var _enhance_row: ChoiceRow = %EnhanceRow
-@onready var _announce_row: ChoiceRow = %AnnounceRow
-@onready var _fps_row: ChoiceRow = %FpsRow
-@onready var _fps_limit_row: ChoiceRow = %FpsLimitRow
-@onready var _quality_note: Label = %QualityNote
-@onready var _backup_note: Label = %BackupNote
-@onready var _backup_picker: BackupPicker = %BackupPicker
 
 
 func _ready() -> void:
 	GameSettings.load_once()
 	Device.fit_orientation()
 	get_viewport().size_changed.connect(Device.fit_orientation)
-	_version_label.text = "測試版 %s　%s" % [ProjectSettings.get_setting("application/config/version"), VOICE_CREDIT]
-	%PrivacyButton.pressed.connect(_open_privacy)
 	%StartButton.pressed.connect(_show_setup.bind(true))
 	%BackButton.pressed.connect(_show_setup.bind(false))
 	%DepartButton.pressed.connect(_depart)
-	%SettingsButton.pressed.connect(_open_settings)
+	%SettingsButton.pressed.connect(_settings_panel.open)
+	_settings_panel.restored.connect(_show_restored)
 	%RecordsButton.pressed.connect(%RecordsPanel.open)
-	%CloseSettings.pressed.connect(_settings_panel.hide)
-	%BackupButton.pressed.connect(_backup_picker.save_backup)
-	%RestoreButton.pressed.connect(_backup_picker.restore_backup)
-	_backup_picker.saved.connect(_on_backup_saved)
-	_backup_picker.restored.connect(_on_backup_restored)
-	_quality_row.setup(Quality.options_with_advice(), Quality.choice)
-	_quality_row.chosen.connect(_choose_quality)
-	_enhance_row.setup(Enhance.LEVELS, Enhance.choice)
-	_enhance_row.chosen.connect(_choose_enhance)
-	_announce_row.setup(StationSound.STYLES, StationSound.style)
-	_announce_row.chosen.connect(_choose_announce)
-	_fps_row.setup(FPS_OPTIONS, _fps_key())
-	_fps_row.chosen.connect(_choose_fps)
-	_fps_limit_row.setup(GameSettings.FPS_LIMITS, GameSettings.fps_limit)
-	_fps_limit_row.chosen.connect(_choose_fps_limit)
+	%QuitButton.pressed.connect(%QuitPanel.show)
+	%StayButton.pressed.connect(%QuitPanel.hide)
+	%LeaveButton.pressed.connect(get_tree().quit)
 	_setup_choices()
 	# 開發用的效能檢查，直接用固定的條件進遊戲。
 	if Bench.is_wanted():
@@ -65,67 +38,8 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(GAME_SCENE)
 
 
-## 用手機的瀏覽器打開。打不開時把網址寫出來。
-func _open_privacy() -> void:
-	if OS.shell_open(PRIVACY_URL) != OK:
-		_backup_note.text = "打不開瀏覽器，隱私權政策在 %s" % PRIVACY_URL
-
-
-func _open_settings() -> void:
-	_quality_note.text = Quality.describe()
-	%EnhanceNote.text = Enhance.describe()
-	%DeviceLabel.text = Device.describe()
-	_backup_note.text = BACKUP_HINT
-	_settings_panel.show()
-
-
-func _choose_quality(key: String) -> void:
-	Quality.choose(key)
-	_quality_note.text = Quality.describe()
-	GameSettings.save()
-
-
-func _choose_enhance(key: String) -> void:
-	Enhance.choice = key
-	%EnhanceNote.text = Enhance.describe()
-	GameSettings.save()
-
-
-func _choose_announce(key: String) -> void:
-	StationSound.style = key
-	GameSettings.save()
-
-
-func _choose_fps(key: String) -> void:
-	GameSettings.is_fps_shown = key == "on"
-	GameSettings.save()
-
-
-func _choose_fps_limit(key: String) -> void:
-	GameSettings.fps_limit = key
-	GameSettings.apply_fps_limit()
-	GameSettings.save()
-
-
-func _fps_key() -> String:
-	return "on" if GameSettings.is_fps_shown else "off"
-
-
-func _on_backup_saved(is_ok: bool) -> void:
-	_backup_note.text = "備份好了" if is_ok else "備份沒有存成功，請換一個位置再試"
-
-
-func _on_backup_restored(is_ok: bool) -> void:
-	if not is_ok:
-		_backup_note.text = "這個檔案不是 Signal Run 的備份，設定沒有改變"
-		return
-	_open_settings()
-	_backup_note.text = "還原好了"
-	_quality_row.select(Quality.choice)
-	_enhance_row.select(Enhance.choice)
-	_announce_row.select(StationSound.style)
-	_fps_row.select(_fps_key())
-	_fps_limit_row.select(GameSettings.fps_limit)
+## 備份裡也有上次選的行車條件。
+func _show_restored() -> void:
 	_route_row.select(RunConditions.route)
 	_train_row.select(RunConditions.train)
 	_setup_route()

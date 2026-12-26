@@ -158,6 +158,7 @@ func _prepare() -> void:
 	_hud.continue_requested.connect(_continue)
 	_hud.pantograph_requested.connect(_toggle_pantograph)
 	_hud.turn_back_requested.connect(_turn_back)
+	_hud.picture_changed.connect(_change_picture)
 	session.yard_reached.connect(_hud.show_message.bind("回到機廠了。可以照步驟收車，或按「換端駕駛」往回開", 10.0))
 	session.buffer_hit.connect(_hud.show_message.bind("碰到車檔了，前面是軌道終點"))
 
@@ -470,14 +471,18 @@ func _adjust_quality(delta: float) -> void:
 	match _frame_watch.update(delta):
 		FrameWatch.Advice.LOWER:
 			if Quality.lower_auto():
-				Quality.apply(get_viewport(), %Sun)
-				for layer in find_children("*", "Enhance", false, false):
-					layer.update_step()
-				_atmosphere.show_weather(_weather)
+				_change_picture()
 				GameSettings.save()
 		FrameWatch.Advice.RAISE:
 			if Quality.raise_auto():
 				GameSettings.save()
+
+
+## 途中換畫質或畫質增強，馬上重新套用。
+func _change_picture() -> void:
+	Quality.apply(get_viewport(), %Sun)
+	Enhance.add_to(self, %WorldEnvironment.environment)
+	_atmosphere.show_weather(_weather)
 
 
 func _restart() -> void:
@@ -505,6 +510,7 @@ func _process(delta: float) -> void:
 	_atmosphere.place_headlight(_world.geometry.at(front))
 	_cab.transform = _world.geometry.at(front)
 	_cab.update_from(session.train.notch, delta)
+	_cab.show_dashboard(_rig.view == CameraRig.View.CAB, _camera)
 	# 車頭進了車庫就淋不到雨。
 	var is_under_roof := Yard.is_under_roof(front, session.route.length_m)
 	_cab.windshield.update_from(RunConditions.weather == "rain" and not is_under_roof, _atmosphere.sky_light(), delta, session.train.direction * session.train.speed_mps, RunConditions.weather in ["rain", "fog"])
@@ -536,7 +542,7 @@ func _process(delta: float) -> void:
 	_train_sound.update_from(session.train, delta)
 	_train_sound.show_compressor(session.power.is_filling(), delta)
 	_route_sound.update_from(session, delta)
-	_station_sound.update_from(session, delta)
+	_station_sound.update_from(session, delta, _rig.view == CameraRig.View.SALOON)
 	_hud.update_from(session, _world.geometry, delta)
 
 

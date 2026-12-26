@@ -35,6 +35,10 @@ func set_loop(key: String, level: float, pitch: float, delta: float) -> void:
 	player.pitch_scale = pitch
 
 
+func is_loop_heard(key: String) -> bool:
+	return _levels[key] > 0.0
+
+
 func play_shot(key: String, level: float) -> void:
 	var player: AudioStreamPlayer = _shots[key]
 	player.volume_db = linear_to_db(level)

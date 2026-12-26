@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3]
+[gd_scene load_steps=35 format=3]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1"]
 [ext_resource type="Script" path="res://scripts/world/track_world.gd" id="2"]
@@ -26,6 +26,8 @@
 [ext_resource type="Texture2D" path="res://assets/icons/map.svg" id="24"]
 [ext_resource type="Script" path="res://scripts/ui/startup_card.gd" id="startup"]
 [ext_resource type="Script" path="res://scripts/ui/version_mark.gd" id="mark"]
+[ext_resource type="PackedScene" path="res://scenes/settings_panel.tscn" id="settings"]
+[ext_resource type="Script" path="res://scripts/ui/led_ticker.gd" id="ticker"]
 
 [sub_resource type="StyleBoxFlat" id="startup_box"]
 content_margin_left = 18.0
@@ -294,23 +296,7 @@ theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 30
 text = ""
 
-[node name="Distance" type="Label" parent="Hud/SafeArea/Info/StationBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 46
-text = ""
-
 [node name="Time" type="Label" parent="Hud/SafeArea/Info/StationBox"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 28
-text = ""
-
-[node name="Conditions" type="Label" parent="Hud/SafeArea/Info/StationBox"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
@@ -604,17 +590,14 @@ layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 8
 mouse_filter = 2
-theme_override_constants/margin_left = 260
-theme_override_constants/margin_bottom = 180
+theme_override_constants/margin_left = 100
+theme_override_constants/margin_bottom = 176
 
-[node name="Message" type="Label" parent="Hud/SafeArea/MessagePlace"]
+[node name="Message" type="Control" parent="Hud/SafeArea/MessagePlace"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(640, 42)
 layout_mode = 2
-theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 34
-text = ""
-horizontal_alignment = 1
+script = ExtResource("ticker")
 
 [node name="Result" type="CenterContainer" parent="Hud"]
 unique_name_in_owner = true
@@ -700,6 +683,13 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 48
 text = "暫停"
 
+[node name="Conditions" type="Label" parent="Hud/PauseMenu/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24
+text = ""
+
 [node name="ResumeButton" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(340, 76)
@@ -707,6 +697,14 @@ layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = "回到遊戲"
+
+[node name="PauseSettings" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "設定"
 
 [node name="PauseRestart" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
 unique_name_in_owner = true
@@ -723,6 +721,11 @@ layout_mode = 2
 focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = "回主畫面"
+
+[node name="SettingsPanel" parent="Hud" instance=ExtResource("settings")]
+unique_name_in_owner = true
+process_mode = 3
+visible = false
 
 [node name="Curtain" type="ColorRect" parent="Hud"]
 unique_name_in_owner = true

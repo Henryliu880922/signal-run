@@ -7,6 +7,9 @@ signal announced(text: String)
 const NEXT_DELAY_M := 180.0
 const ARRIVING_M := 800.0
 const VOICE_LEVEL := 0.75
+## 車廂裡的說話聲最大多大聲，和幾個人的時候最大聲。
+const CHATTER := 0.14
+const CHATTER_FULL := 80.0
 const CROWD_NEAR_M := 110.0
 const CROSSING_NEAR_M := 260.0
 const SOUND_SPEED_MPS := 340.0
@@ -58,7 +61,13 @@ func start_from(session: DriveSession) -> void:
 	session.platform.doors_changed.connect(_on_doors_changed)
 
 
-func update_from(session: DriveSession, delta: float) -> void:
+## 車上人越多越熱鬧，停在車站開門時再加上月台的聲音。nearness 是離月台多近，0 到 1。
+static func talking(platform: PlatformStop, nearness: float) -> float:
+	return CHATTER * minf(1.0, platform.load_now() / CHATTER_FULL) + nearness * (0.12 + 0.2 * platform.opening)
+
+
+## is_among_people 是玩家正在車廂內，只有這時候聽得到人在說話。
+func update_from(session: DriveSession, delta: float, is_among_people := false) -> void:
 	_update_announcements(session, delta)
 	_update_crossings(session, delta)
 	var player_m := session.train.position_m
@@ -69,8 +78,7 @@ func update_from(session: DriveSession, delta: float) -> void:
 	var crowd := 0.0
 	for station: Dictionary in session.route.stations:
 		crowd = maxf(crowd, 1.0 - absf(player_m - 40.0 - station["position_m"]) / CROWD_NEAR_M)
-	# 門打開時，月台的聲音會傳進駕駛室。
-	set_loop("crowd", crowd * (0.12 + 0.2 * session.platform.opening), 1.0, delta)
+	set_loop("crowd", talking(session.platform, crowd) if is_among_people else 0.0, 1.0, delta)
 
 
 func _update_announcements(session: DriveSession, delta: float) -> void:

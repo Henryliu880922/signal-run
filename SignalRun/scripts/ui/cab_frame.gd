@@ -52,6 +52,7 @@ signal dashboard_tapped(spot: Vector2)
 const TAP_SLOP := 14.0
 
 var windshield := Windshield.new()
+var _glass := DashboardGlass.new()
 var switches := CabSwitches.new()
 ## 室內燈和風扇的開關。
 var is_room_lit := false
@@ -106,6 +107,13 @@ func _dashboard_spot(screen: Vector2) -> Vector2:
 		return Vector2.INF
 	var local: Vector3 = place.affine_inverse() * (hit as Vector3)
 	return Vector2(local.x, -local.y) / _dashboard_pixel + Dashboard.PANEL_SIZE / 2.0
+
+
+## 儀表的字畫在螢幕上，只有駕駛室視角要畫。
+func show_dashboard(is_shown: bool, camera: Camera3D) -> void:
+	_glass.visible = is_shown
+	if is_shown:
+		_glass.update_from(camera)
 
 
 func update_from(notch: int, delta: float) -> void:
@@ -222,19 +230,14 @@ func _add_dashboard(texture: Texture2D, camera_fov: float) -> void:
 	plate.emission_enabled = true
 	plate.emission_texture = plate.albedo_texture
 	plate.emission_energy_multiplier = 0.55 if RunConditions.lights_on() else 0.3
-	var lit := StandardMaterial3D.new()
-	lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lit.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	lit.disable_fog = true
-	lit.albedo_texture = texture
-	for layer: Array in [[plate, 0.0], [lit, 0.0015]]:
-		var mesh := QuadMesh.new()
-		mesh.size = area
-		var node := MeshInstance3D.new()
-		node.mesh = mesh
-		node.material_override = layer[0]
-		node.position.z = layer[1]
-		panel.add_child(node)
+	var mesh := QuadMesh.new()
+	mesh.size = area
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = plate
+	panel.add_child(node)
+	_glass.setup(texture, panel, area)
+	add_child(_glass)
 	# 外殼：背板、上方的遮光罩和兩側。
 	_add_box(Vector3(0, 0, -0.032), Vector3(area.x + 0.05, area.y + 0.04, 0.06), BLACK, false, panel)
 	_add_box(Vector3(0, area.y / 2.0 + 0.012, 0.012), Vector3(area.x + 0.05, 0.016, 0.05), DESK, false, panel)

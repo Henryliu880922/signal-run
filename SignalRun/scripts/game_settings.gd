@@ -19,7 +19,7 @@ static var is_fps_shown := false
 static var fps_limit := "auto"
 
 ## 遊戲中的小地圖：有沒有顯示、位置和大小（沒移動過時是空的）、涵蓋幾公尺。
-static var is_map_shown := true
+static var is_map_shown := false
 static var map_window := Rect2()
 static var map_span_m := Minimap.DEFAULT_SPAN_M
 
@@ -94,7 +94,7 @@ static func _current() -> Dictionary:
 		"announce": StationSound.style,
 		"show_fps": is_fps_shown,
 		"fps_limit": fps_limit,
-		"show_map": is_map_shown,
+		"map_open": is_map_shown,
 		"map_box": [map_window.position.x, map_window.position.y, map_window.size.x, map_window.size.y],
 		"map_span": map_span_m,
 		"route": RunConditions.route,
@@ -116,8 +116,8 @@ static func _use(saved: Dictionary) -> void:
 	StationSound.style = _known(saved.get("announce"), StationSound.STYLES, StationSound.style)
 	if saved.get("show_fps") is bool:
 		is_fps_shown = saved["show_fps"]
-	if saved.get("show_map") is bool:
-		is_map_shown = saved["show_map"]
+	if saved.get("map_open") is bool:
+		is_map_shown = saved["map_open"]
 	map_window = _window(saved.get("map_box"), map_window)
 	var span: Variant = saved.get("map_span")
 	if span is float or span is int:

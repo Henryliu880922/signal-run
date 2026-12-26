@@ -12,6 +12,7 @@ signal view_requested
 signal continue_requested
 signal pantograph_requested
 signal turn_back_requested
+signal picture_changed
 
 const MESSAGE_ABOVE_BOTTOM := 180
 const NORMAL := Color("ffffff")
@@ -27,7 +28,6 @@ const MESSAGE_SECONDS := 6.0
 const MAP_ABOVE_BUTTONS := 94.0
 const CURTAIN_S := 0.6
 
-var _message_left := 0.0
 ## 平板、摺疊機或直著拿，畫面比手機橫放時高。
 var _is_tall := false
 var _is_cab_view := true
@@ -38,7 +38,6 @@ var _is_cab_view := true
 @onready var _limit: Label = %Limit
 @onready var _next_limit: Label = %NextLimit
 @onready var _station: Label = %Station
-@onready var _distance: Label = %Distance
 @onready var _time: Label = %Time
 @onready var _reverser: Reverser = %Reverser
 @onready var _auto: Button = %AutoButton
@@ -49,11 +48,12 @@ var _is_cab_view := true
 @onready var _ats: Label = %AtsInfo
 @onready var _reset: Button = %ResetButton
 @onready var _conditions: Label = %Conditions
-@onready var _message: Label = %Message
+@onready var _message: LedTicker = %Message
 @onready var _fps: Label = %Fps
 @onready var _score: Label = %Score
 @onready var _result_heading: Label = %ResultHeading
 @onready var _pause_menu: Control = %PauseMenu
+@onready var _settings_panel: SettingsPanel = %SettingsPanel
 @onready var _pause_button: Button = %PauseButton
 @onready var _exit_button: Button = %ExitButton
 @onready var _pantograph: Button = %PantographButton
@@ -71,6 +71,9 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_fit_to_screen)
 	%PauseButton.pressed.connect(set_paused.bind(true))
 	%ResumeButton.pressed.connect(set_paused.bind(false))
+	%PauseSettings.pressed.connect(_settings_panel.open.bind(true))
+	_settings_panel.picture_changed.connect(picture_changed.emit)
+	_settings_panel.fps_shown_changed.connect(_show_fps)
 	%PauseRestart.pressed.connect(restart_requested.emit)
 	%PauseHome.pressed.connect(home_requested.emit)
 	%ResultRestart.pressed.connect(restart_requested.emit)
@@ -92,21 +95,31 @@ func _ready() -> void:
 	_reset.pressed.connect(reset_requested.emit)
 	_reset.hide()
 	_speed_box.visible = not _is_cab_view
+	_show_switch_buttons()
 	_result.hide()
-	_fps.visible = GameSettings.is_fps_shown
+	_show_fps()
 	show_conditions()
+
+
+func _show_fps() -> void:
+	_fps.visible = GameSettings.is_fps_shown
 
 
 ## 畫面比較方時，駕駛室留在正中間。提示跟著往上，才不會蓋住儀表板。
 func _fit_to_screen() -> void:
 	var extra := get_viewport().get_visible_rect().size.y - CameraRig.SCREEN_HEIGHT
 	_is_tall = extra > 1.0
+	_show_switch_buttons()
 	%MessagePlace.add_theme_constant_override("margin_bottom", MESSAGE_ABOVE_BOTTOM + roundi(maxf(0.0, extra) / 2.0))
 
 
-func _process(delta: float) -> void:
-	_message_left -= delta
-	_message.visible = _message_left > 0.0
+## 橫放的駕駛室裡，上方就有自動和集電弓的開關，不用再放一次按鈕。畫面比較高時開關離手指遠又小，按鈕留著。
+func _show_switch_buttons() -> void:
+	_auto.visible = not _is_cab_view or _is_tall
+	_pantograph.visible = _auto.visible
+
+
+func _process(_delta: float) -> void:
 	if _fps.visible:
 		_fps.text = "%d FPS　畫質 %s" % [roundi(Engine.get_frames_per_second()), Quality.LEVELS[Quality.level()]["name"]]
 
@@ -174,13 +187,14 @@ func show_auto(enabled: bool) -> void:
 	_auto.set_pressed_no_signal(enabled)
 	_dashboard.is_auto = enabled
 	if enabled:
-		_message_left = 0.0
+		_message.stop()
 
 
 func show_view(view: CameraRig.View) -> void:
 	_is_cab_view = view == CameraRig.View.CAB
 	# 在駕駛室看車上的儀表就好，其他視角看不到駕駛台才用文字。
 	_speed_box.visible = not _is_cab_view
+	_show_switch_buttons()
 	show_message("視角：%s" % CameraRig.NAMES[view] + ("" if _is_cab_view else "　拖動畫面可以轉動"), 3.0)
 
 
@@ -214,14 +228,12 @@ func update_from(session: DriveSession, geometry: TrackGeometry, delta: float) -
 	_next_limit.visible = _next_limit.text != ""
 	_show_on_dashboard(session, limit)
 	if session.is_past_last() and not session.is_heading_to_yard():
-		_station.text = "自由行駛" if session.is_free else "終點 %s" % session.target_station()["name"]
-		_distance.text = "不計分" if session.is_free else "請讓乘客下車"
+		_station.text = "自由行駛　不計分" if session.is_free else "終點 %s　請讓乘客下車" % session.target_station()["name"]
 		_time.text = RunConditions.clock(session.elapsed_s)
 		return
 	var station := session.target_station()
 	var distance := session.distance_to_target()
-	_station.text = "下一站 %s" % station["name"]
-	_distance.text = ("%.1f 公尺" if absf(distance) < 100.0 else "%.0f 公尺") % distance
+	_station.text = "%s　%s" % [station["name"], ("%.1f 公尺" if absf(distance) < 100.0 else "%.0f 公尺") % distance]
 	if session.is_heading_to_yard():
 		_time.text = "%s　回廠，不計分" % RunConditions.clock(session.elapsed_s)
 		return
@@ -229,8 +241,7 @@ func update_from(session: DriveSession, geometry: TrackGeometry, delta: float) -
 
 
 func show_message(text: String, seconds := MESSAGE_SECONDS) -> void:
-	_message.text = text
-	_message_left = seconds
+	_message.run(text, seconds)
 
 
 func show_deduction(points: int, reason: String) -> void:
@@ -265,7 +276,7 @@ func show_result(session: DriveSession, is_record: bool, was_auto_used: bool, be
 			lines.append("%s　沒有停在停車位置" % result["name"])
 	_result_text.text = "\n".join(lines)
 	%ResultContinue.text = "開回機廠" if not session.is_failed and session.route.is_ending_at_yard() else "繼續"
-	_message_left = 0.0
+	_message.stop()
 	_pause_button.hide()
 	_show_map(false)
 	_result.show()
@@ -302,8 +313,8 @@ func _describe_allowance(session: DriveSession) -> String:
 	if allowance <= 0:
 		return ""
 	var cause := "故障" if session.holds == null or session.holds.allowance_s <= 0.0 else "號誌" if session.faults.allowance_s <= 0.0 else "號誌故障"
-	# 畫面高的時候換行，免得蓋到前窗上方的開關。
-	return "%s%s延誤 +%d 秒" % ["\n" if _is_tall else "　", cause, allowance]
+	# 換行，免得蓋到前窗上方的開關。
+	return "\n%s延誤 +%d 秒" % [cause, allowance]
 
 
 func _describe_adjustment(distance: float) -> String:
