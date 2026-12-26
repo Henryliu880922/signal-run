@@ -1,0 +1,483 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/signal_lamp.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/choice_row.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="4"]
+[ext_resource type="Texture2D" path="res://assets/icons/settings.svg" id="5"]
+[ext_resource type="Script" path="res://scripts/ui/backup_picker.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/ui/records_panel.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/ui/version_mark.gd" id="mark"]
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 48.0
+content_margin_top = 36.0
+content_margin_right = 48.0
+content_margin_bottom = 36.0
+bg_color = Color(0.1, 0.145, 0.215, 1)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("1")
+
+[node name="TitlePage" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Row" type="HBoxContainer" parent="TitlePage"]
+layout_mode = 2
+theme_override_constants/separation = 90
+
+[node name="SignalLamp" type="Control" parent="TitlePage/Row"]
+custom_minimum_size = Vector2(150, 420)
+layout_mode = 2
+script = ExtResource("2")
+
+[node name="Texts" type="VBoxContainer" parent="TitlePage/Row"]
+custom_minimum_size = Vector2(480, 0)
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="TitlePage/Row/Texts"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 108
+text = "出發進行"
+
+[node name="Subtitle" type="Label" parent="TitlePage/Row/Texts"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 50
+text = "Signal Run"
+
+[node name="Gap" type="Control" parent="TitlePage/Row/Texts"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+
+[node name="StartButton" type="Button" parent="TitlePage/Row/Texts"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 96)
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 42
+text = "開始遊戲"
+
+[node name="RecordsButton" type="Button" parent="TitlePage/Row/Texts"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 72)
+layout_mode = 2
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 30
+text = "遊戲紀錄"
+
+[node name="SetupPage" type="CenterContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="SetupPage"]
+layout_mode = 2
+theme_override_constants/separation = 17
+
+[node name="Heading" type="Label" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 52
+text = "選擇路線"
+
+[node name="RouteLine" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SetupPage/Box/RouteLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "路線"
+
+[node name="RouteRow" type="HBoxContainer" parent="SetupPage/Box/RouteLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="TrafficLabel" type="Label" parent="SetupPage/Box/RouteLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "路況"
+
+[node name="TrafficRow" type="HBoxContainer" parent="SetupPage/Box/RouteLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="StationLine" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="FromLabel" type="Label" parent="SetupPage/Box/StationLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "起站"
+
+[node name="FromRow" type="HBoxContainer" parent="SetupPage/Box/StationLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="ToLabel" type="Label" parent="SetupPage/Box/StationLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "訖站"
+
+[node name="ToRow" type="HBoxContainer" parent="SetupPage/Box/StationLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="RouteLabel" type="Label" parent="SetupPage/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 28
+text = ""
+
+[node name="WeatherLine" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SetupPage/Box/WeatherLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "天氣"
+
+[node name="WeatherRow" type="HBoxContainer" parent="SetupPage/Box/WeatherLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="TimeLine" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SetupPage/Box/TimeLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "時間"
+
+[node name="TimeRow" type="HBoxContainer" parent="SetupPage/Box/TimeLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="StartLine" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SetupPage/Box/StartLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "出發"
+
+[node name="StartRow" type="HBoxContainer" parent="SetupPage/Box/StartLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="FaultLabel" type="Label" parent="SetupPage/Box/StartLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "故障"
+
+[node name="FaultRow" type="HBoxContainer" parent="SetupPage/Box/StartLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="Buttons" type="HBoxContainer" parent="SetupPage/Box"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BackButton" type="Button" parent="SetupPage/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 84)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "返回"
+
+[node name="DepartButton" type="Button" parent="SetupPage/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 84)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 38
+text = "出發"
+
+[node name="SafeArea" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="SettingsButton" type="Button" parent="SafeArea"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 88)
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+focus_mode = 0
+icon = ExtResource("5")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_font_sizes/font_size = 20
+text = "設定"
+expand_icon = true
+
+[node name="SettingsPanel" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.06, 0.6)
+
+[node name="Center" type="CenterContainer" parent="SettingsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="SettingsPanel/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Box" type="VBoxContainer" parent="SettingsPanel/Center/Panel"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Heading" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 48
+text = "設定"
+
+[node name="QualityLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/QualityLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "畫質"
+
+[node name="QualityRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/QualityLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="QualityNote" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+
+[node name="DeviceLabel" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="FpsLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "顯示 FPS"
+
+[node name="FpsRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="LimitLabel" type="Label" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "FPS 上限"
+
+[node name="FpsLimitRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/FpsLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="BackupLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "備份"
+
+[node name="BackupButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
+text = "存成檔案"
+
+[node name="RestoreButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BackupLine"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(190, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
+text = "從檔案還原"
+
+[node name="BackupNote" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+
+[node name="VersionLabel" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="BottomLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="PrivacyButton" type="Button" parent="SettingsPanel/Center/Panel/Box/BottomLine"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 24
+text = "隱私權政策"
+
+[node name="CloseSettings" type="Button" parent="SettingsPanel/Center/Panel/Box/BottomLine"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "關閉"
+
+[node name="RecordsPanel" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.06, 0.6)
+script = ExtResource("7")
+
+[node name="Center" type="CenterContainer" parent="RecordsPanel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="RecordsPanel/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Box" type="VBoxContainer" parent="RecordsPanel/Center/Panel"]
+custom_minimum_size = Vector2(1090, 0)
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Heading" type="Label" parent="RecordsPanel/Center/Panel/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 48
+text = "遊戲紀錄"
+
+[node name="RecordsSummary" type="Label" parent="RecordsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 26
+text = ""
+
+[node name="RecordsEmpty" type="Label" parent="RecordsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 200)
+layout_mode = 2
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 28
+text = "還沒有紀錄。開完一趟，成績就會留在這裡"
+
+[node name="RecordsScroll" type="ScrollContainer" parent="RecordsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 350)
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="RecordsList" type="GridContainer" parent="RecordsPanel/Center/Panel/Box/RecordsScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 26
+theme_override_constants/v_separation = 14
+columns = 6
+
+[node name="CloseRecords" type="Button" parent="RecordsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "關閉"
+
+[node name="BackupPicker" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6")
+
+[node name="VersionMark" type="CanvasLayer" parent="."]
+script = ExtResource("mark")

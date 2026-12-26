@@ -1,0 +1,749 @@
+[gd_scene load_steps=33 format=3]
+
+[ext_resource type="Script" path="res://scripts/game.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/world/track_world.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/master_controller.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/world/atmosphere.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/world/front_train_model.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/ui/ats_sound.gd" id="7"]
+[ext_resource type="Texture2D" path="res://assets/icons/pause.svg" id="8"]
+[ext_resource type="Script" path="res://scripts/ui/safe_area.gd" id="9"]
+[ext_resource type="Script" path="res://scripts/ui/cab_frame.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/ui/reverser.gd" id="11"]
+[ext_resource type="Script" path="res://scripts/ui/train_sound.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/ui/route_sound.gd" id="13"]
+[ext_resource type="Script" path="res://scripts/ui/station_sound.gd" id="14"]
+[ext_resource type="Script" path="res://scripts/world/platform_crowd.gd" id="15"]
+[ext_resource type="Script" path="res://scripts/world/camera_rig.gd" id="16"]
+[ext_resource type="Script" path="res://scripts/ui/dashboard.gd" id="17"]
+[ext_resource type="Script" path="res://scripts/ui/door_panel.gd" id="18"]
+[ext_resource type="Texture2D" path="res://assets/icons/view.svg" id="19"]
+[ext_resource type="Script" path="res://scripts/world/saloon.gd" id="20"]
+[ext_resource type="Shader" path="res://shaders/sky.gdshader" id="21"]
+[ext_resource type="Texture2D" path="res://assets/textures/clouds.jpg" id="22"]
+[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="23"]
+[ext_resource type="Texture2D" path="res://assets/icons/map.svg" id="24"]
+[ext_resource type="Script" path="res://scripts/ui/startup_card.gd" id="startup"]
+[ext_resource type="Script" path="res://scripts/ui/version_mark.gd" id="mark"]
+
+[sub_resource type="StyleBoxFlat" id="startup_box"]
+content_margin_left = 18.0
+content_margin_top = 10.0
+content_margin_right = 18.0
+content_margin_bottom = 14.0
+bg_color = Color(0.055, 0.086, 0.133, 0.88)
+corner_radius_top_left = 14
+corner_radius_top_right = 14
+corner_radius_bottom_right = 14
+corner_radius_bottom_left = 14
+
+[sub_resource type="ShaderMaterial" id="sky_material"]
+shader = ExtResource("21")
+shader_parameter/clouds = ExtResource("22")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("sky_material")
+radiance_size = 1
+
+[sub_resource type="Environment" id="environment"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.87, 0.95, 1)
+ambient_light_energy = 0.55
+tonemap_mode = 2
+tonemap_white = 1.6
+fog_enabled = true
+fog_light_color = Color(0.78, 0.86, 0.92, 1)
+fog_density = 0.0022
+fog_sky_affect = 0.0
+
+[sub_resource type="StyleBoxFlat" id="auto_on"]
+bg_color = Color(0.208, 0.816, 0.498, 1)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="panel"]
+content_margin_left = 48.0
+content_margin_top = 36.0
+content_margin_right = 48.0
+content_margin_bottom = 36.0
+bg_color = Color(0.055, 0.086, 0.133, 0.94)
+corner_radius_top_left = 24
+corner_radius_top_right = 24
+corner_radius_bottom_right = 24
+corner_radius_bottom_left = 24
+
+[node name="Game" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+unique_name_in_owner = true
+environment = SubResource("environment")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+unique_name_in_owner = true
+rotation_degrees = Vector3(-50, -35, 0)
+light_energy = 0.9
+
+[node name="TrackWorld" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("2")
+
+[node name="FrontTrainModel" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6")
+
+[node name="AtsSound" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("7")
+
+[node name="TrainSound" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("12")
+
+[node name="RouteSound" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("13")
+
+[node name="StationSound" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("14")
+
+[node name="OncomingModel" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6")
+
+[node name="OwnTrainModel" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("6")
+
+[node name="PlatformCrowd" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("15")
+
+[node name="CameraRig" type="Node" parent="."]
+unique_name_in_owner = true
+script = ExtResource("16")
+
+[node name="Camera" type="Camera3D" parent="."]
+unique_name_in_owner = true
+current = true
+fov = 55.0
+near = 0.05
+far = 1500.0
+
+[node name="Atmosphere" type="Node3D" parent="Camera"]
+unique_name_in_owner = true
+script = ExtResource("5")
+
+[node name="Headlight" type="SpotLight3D" parent="Camera/Atmosphere"]
+unique_name_in_owner = true
+position = Vector3(0, -1, 0)
+rotation_degrees = Vector3(-1.5, 0, 0)
+light_color = Color(1, 0.96, 0.86, 1)
+light_energy = 9.0
+light_specular = 0.2
+spot_range = 170.0
+spot_attenuation = 0.9
+spot_angle = 17.0
+
+[node name="Rain" type="CPUParticles3D" parent="Camera/Atmosphere"]
+unique_name_in_owner = true
+emitting = false
+amount = 700
+lifetime = 0.8
+preprocess = 0.8
+visibility_aabb = AABB(-40, -40, -60, 80, 80, 120)
+local_coords = false
+emission_shape = 3
+emission_box_extents = Vector3(13, 6, 13)
+direction = Vector3(0, -1, 0)
+spread = 2.0
+gravity = Vector3(0, 0, 0)
+initial_velocity_min = 13.0
+initial_velocity_max = 17.0
+
+[node name="CabFrame" type="Node3D" parent="."]
+unique_name_in_owner = true
+script = ExtResource("10")
+
+[node name="Saloon" type="Node3D" parent="."]
+unique_name_in_owner = true
+visible = false
+script = ExtResource("20")
+
+[node name="DashboardViewport" type="SubViewport" parent="."]
+unique_name_in_owner = true
+disable_3d = true
+transparent_bg = true
+handle_input_locally = false
+size = Vector2i(2080, 400)
+size_2d_override = Vector2i(1040, 200)
+size_2d_override_stretch = true
+render_target_update_mode = 4
+
+[node name="Dashboard" type="Control" parent="DashboardViewport"]
+unique_name_in_owner = true
+offset_right = 1040.0
+offset_bottom = 200.0
+mouse_filter = 2
+script = ExtResource("17")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("3")
+
+[node name="Minimap" type="Control" parent="Hud"]
+unique_name_in_owner = true
+clip_contents = true
+layout_mode = 3
+anchors_preset = 0
+script = ExtResource("23")
+
+[node name="SafeArea" type="MarginContainer" parent="Hud"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("9")
+
+[node name="Info" type="HBoxContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 48
+
+[node name="SpeedBox" type="VBoxContainer" parent="Hud/SafeArea/Info"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = -6
+
+[node name="SpeedRow" type="HBoxContainer" parent="Hud/SafeArea/Info/SpeedBox"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Speed" type="Label" parent="Hud/SafeArea/Info/SpeedBox/SpeedRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 84
+text = "0"
+custom_minimum_size = Vector2(104, 0)
+horizontal_alignment = 2
+
+[node name="Unit" type="Label" parent="Hud/SafeArea/Info/SpeedBox/SpeedRow"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "km/h"
+size_flags_vertical = 8
+
+[node name="Limit" type="Label" parent="Hud/SafeArea/Info/SpeedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = "限速 80"
+
+[node name="NextLimit" type="Label" parent="Hud/SafeArea/Info/SpeedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = ""
+theme_override_colors/font_color = Color(1, 0.82, 0.3, 1)
+
+[node name="SignalInfo" type="Label" parent="Hud/SafeArea/Info/SpeedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = ""
+
+[node name="AtsInfo" type="Label" parent="Hud/SafeArea/Info/SpeedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 26
+text = ""
+
+[node name="StationBox" type="VBoxContainer" parent="Hud/SafeArea/Info"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = -4
+
+[node name="Station" type="Label" parent="Hud/SafeArea/Info/StationBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 30
+text = ""
+
+[node name="Distance" type="Label" parent="Hud/SafeArea/Info/StationBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 46
+text = ""
+
+[node name="Time" type="Label" parent="Hud/SafeArea/Info/StationBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 28
+text = ""
+
+[node name="Conditions" type="Label" parent="Hud/SafeArea/Info/StationBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="Fps" type="Label" parent="Hud/SafeArea/Info/StationBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 24
+text = ""
+
+[node name="Score" type="Label" parent="Hud/SafeArea/Info"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 44
+size_flags_vertical = 0
+
+[node name="ControllerGap" type="Control" parent="Hud/SafeArea/Info"]
+custom_minimum_size = Vector2(130, 0)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Alert" type="Label" parent="Hud/SafeArea"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 250)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+vertical_alignment = 2
+theme_override_colors/font_color = Color(1, 0.42, 0.37, 1)
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.9)
+theme_override_constants/outline_size = 12
+theme_override_font_sizes/font_size = 52
+
+[node name="Buttons" type="HBoxContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PauseButton" type="Button" parent="Hud/SafeArea/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 88)
+layout_mode = 2
+focus_mode = 0
+icon = ExtResource("8")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_font_sizes/font_size = 20
+text = "暫停"
+expand_icon = true
+
+[node name="ViewButton" type="Button" parent="Hud/SafeArea/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 88)
+layout_mode = 2
+focus_mode = 0
+icon = ExtResource("19")
+icon_alignment = 1
+vertical_icon_alignment = 0
+theme_override_font_sizes/font_size = 20
+text = "視角"
+expand_icon = true
+
+[node name="MapButton" type="Button" parent="Hud/SafeArea/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(76, 88)
+layout_mode = 2
+focus_mode = 0
+icon = ExtResource("24")
+icon_alignment = 1
+vertical_icon_alignment = 0
+toggle_mode = true
+theme_override_colors/font_pressed_color = Color(0.055, 0.086, 0.133, 1)
+theme_override_styles/pressed = SubResource("auto_on")
+theme_override_font_sizes/font_size = 20
+text = "地圖"
+expand_icon = true
+
+[node name="DoorPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/margin_left = 248
+theme_override_constants/margin_bottom = 216
+
+[node name="DoorPanel" type="VBoxContainer" parent="Hud/SafeArea/DoorPlace"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+script = ExtResource("18")
+
+[node name="DoorScreen" type="SubViewportContainer" parent="Hud/SafeArea/DoorPlace/DoorPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(212, 119)
+layout_mode = 2
+mouse_filter = 2
+stretch = true
+
+[node name="DoorViewport" type="SubViewport" parent="Hud/SafeArea/DoorPlace/DoorPanel/DoorScreen"]
+unique_name_in_owner = true
+handle_input_locally = false
+size = Vector2i(212, 119)
+render_target_update_mode = 0
+
+[node name="DoorCamera" type="Camera3D" parent="Hud/SafeArea/DoorPlace/DoorPanel/DoorScreen/DoorViewport"]
+unique_name_in_owner = true
+current = true
+cull_mask = 1048563
+fov = 50.0
+near = 0.1
+far = 300.0
+
+[node name="DoorButton" type="Button" parent="Hud/SafeArea/DoorPlace/DoorPanel"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(212, 58)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
+text = "開門"
+
+[node name="MasterController" type="Control" parent="Hud/SafeArea"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+size_flags_horizontal = 8
+script = ExtResource("4")
+
+[node name="ResetButton" type="Button" parent="Hud/SafeArea"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(260, 96)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+focus_mode = 0
+theme_override_font_sizes/font_size = 40
+text = "復位"
+
+[node name="TurnBackPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 130
+
+[node name="TurnBackButton" type="Button" parent="Hud/SafeArea/TurnBackPlace"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(280, 84)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 40
+text = "換端駕駛"
+
+[node name="ReverserPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 72
+theme_override_constants/margin_right = 166
+
+[node name="Reverser" type="Control" parent="Hud/SafeArea/ReverserPlace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 204)
+layout_mode = 2
+script = ExtResource("11")
+
+[node name="AutoPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 288
+theme_override_constants/margin_right = 166
+
+[node name="AutoButton" type="Button" parent="Hud/SafeArea/AutoPlace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 68)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_pressed_color = Color(0.055, 0.086, 0.133, 1)
+theme_override_font_sizes/font_size = 28
+theme_override_styles/pressed = SubResource("auto_on")
+toggle_mode = true
+text = "自動"
+
+[node name="PantographPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 366
+theme_override_constants/margin_right = 166
+
+[node name="PantographButton" type="Button" parent="Hud/SafeArea/PantographPlace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(108, 72)
+layout_mode = 2
+focus_mode = 0
+theme_override_colors/font_pressed_color = Color(0.055, 0.086, 0.133, 1)
+theme_override_font_sizes/font_size = 22
+theme_override_styles/pressed = SubResource("auto_on")
+toggle_mode = true
+text = "集電弓
+升起"
+
+[node name="ExitPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 212
+
+[node name="ExitButton" type="Button" parent="Hud/SafeArea/ExitPlace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(164, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "離開"
+
+[node name="StartupPlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 0
+mouse_filter = 2
+theme_override_constants/margin_top = 140
+theme_override_constants/margin_right = 60
+
+[node name="StartupCard" type="PanelContainer" parent="Hud/SafeArea/StartupPlace"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("startup_box")
+script = ExtResource("startup")
+
+[node name="Box" type="VBoxContainer" parent="Hud/SafeArea/StartupPlace/StartupCard"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Head" type="HBoxContainer" parent="Hud/SafeArea/StartupPlace/StartupCard/Box"]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="StartupTitle" type="Label" parent="Hud/SafeArea/StartupPlace/StartupCard/Box/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 26
+text = ""
+
+[node name="StartupToggle" type="Button" parent="Hud/SafeArea/StartupPlace/StartupCard/Box/Head"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(96, 44)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+text = "收起"
+
+[node name="StartupSteps" type="GridContainer" parent="Hud/SafeArea/StartupPlace/StartupCard/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 16
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="StartupHint" type="Label" parent="Hud/SafeArea/StartupPlace/StartupCard/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(400, 56)
+layout_mode = 2
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="MessagePlace" type="MarginContainer" parent="Hud/SafeArea"]
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 8
+mouse_filter = 2
+theme_override_constants/margin_left = 260
+theme_override_constants/margin_bottom = 180
+
+[node name="Message" type="Label" parent="Hud/SafeArea/MessagePlace"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.03, 0.05, 0.09, 0.85)
+theme_override_constants/outline_size = 8
+theme_override_font_sizes/font_size = 34
+text = ""
+horizontal_alignment = 1
+
+[node name="Result" type="CenterContainer" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Hud/Result"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Box" type="VBoxContainer" parent="Hud/Result/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="ResultHeading" type="Label" parent="Hud/Result/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 48
+text = "得分"
+
+[node name="ResultText" type="Label" parent="Hud/Result/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(520, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+
+[node name="Buttons" type="HBoxContainer" parent="Hud/Result/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="ResultContinue" type="Button" parent="Hud/Result/Panel/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "繼續"
+
+[node name="ResultRestart" type="Button" parent="Hud/Result/Panel/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "再開一次"
+
+[node name="ResultHome" type="Button" parent="Hud/Result/Panel/Box/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(130, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 28
+text = "離開"
+
+[node name="PauseMenu" type="ColorRect" parent="Hud"]
+unique_name_in_owner = true
+process_mode = 3
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.02, 0.03, 0.06, 0.6)
+
+[node name="Center" type="CenterContainer" parent="Hud/PauseMenu"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Panel" type="PanelContainer" parent="Hud/PauseMenu/Center"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("panel")
+
+[node name="Box" type="VBoxContainer" parent="Hud/PauseMenu/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Heading" type="Label" parent="Hud/PauseMenu/Center/Panel/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 48
+text = "暫停"
+
+[node name="ResumeButton" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "回到遊戲"
+
+[node name="PauseRestart" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "重新開始"
+
+[node name="PauseHome" type="Button" parent="Hud/PauseMenu/Center/Panel/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 76)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 32
+text = "回主畫面"
+
+[node name="Curtain" type="ColorRect" parent="Hud"]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.02, 0.03, 0.05, 1)
+
+[node name="CurtainText" type="Label" parent="Hud/Curtain"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="VersionMark" type="CanvasLayer" parent="."]
+script = ExtResource("mark")

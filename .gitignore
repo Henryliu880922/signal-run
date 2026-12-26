@@ -1,0 +1,21 @@
+build/
+app/release/
+.godot/
+android/
+.gradle/
+.idea/
+.kotlin/
+.DS_Store
+local.properties
+gradle-daemon-jvm.properties
+# 上架金鑰與密碼不可上傳
+*.jks
+*.keystore
+keystore.properties
+*.aab
+*.apk
+# 由 Godot 匯出產生，重新匯出就有
+SignalRun-Android/app/src/main/assets/
+# 開發說明只留在這台電腦
+SignalRun/README.md
+SignalRun-Android/README.md

@@ -1,0 +1,29 @@
+class_name ChoiceRow
+extends HBoxContainer
+## 一排只能選一個的按鈕，例如天氣或時間。
+
+signal chosen(key: String)
+
+var _buttons := {}
+
+
+func setup(options: Dictionary, selected: String) -> void:
+	var group := ButtonGroup.new()
+	for key: String in options:
+		var button := Button.new()
+		button.text = options[key]["name"]
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = key == selected
+		button.focus_mode = Control.FOCUS_NONE
+		button.custom_minimum_size = Vector2(118, 60)
+		button.theme_type_variation = &"ChoiceButton"
+		button.pressed.connect(chosen.emit.bind(key))
+		add_child(button)
+		_buttons[key] = button
+
+
+## 由程式改選另一個，不會發出 chosen。
+func select(key: String) -> void:
+	for other: String in _buttons:
+		_buttons[other].set_pressed_no_signal(other == key)

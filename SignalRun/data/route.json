@@ -1,0 +1,26 @@
+{
+  "name": "試玩路線",
+  "length_m": 4200,
+  "speed_limit_kmh": 110,
+  "stations": [
+    { "name": "北山", "kana": "きたやま", "roman": "Kitayama", "voice": "kitayama", "position_m": 0, "arrive_s": 0, "depart_s": 0 },
+    { "name": "橋本", "kana": "はしもと", "roman": "Hashimoto", "voice": "hashimoto", "position_m": 1800, "arrive_s": 110, "depart_s": 140 },
+    { "name": "高浜", "kana": "たかはま", "roman": "Takahama", "voice": "takahama", "position_m": 4200, "arrive_s": 290, "depart_s": 290 }
+  ],
+  "signals_m": [60, 600, 1100, 1690, 1860, 2400, 2900, 3400, 4090],
+  "starting_signals_m": [60, 1860],
+  "speed_limits": [
+    { "from_m": 2500, "to_m": 2900, "limit_kmh": 75, "reason": "彎道", "turn": 1 }
+  ],
+  "gradients": [
+    { "from_m": 3200, "to_m": 3700, "permille": -25 }
+  ],
+  "crossings_m": [865, 2215, 3925],
+  "substations_m": [300, 2050, 3600],
+  "back": {
+    "arrive_s": [0, 155, 295],
+    "depart_s": [0, 185, 295],
+    "signals_m": [60, 600, 1150, 1750, 2290, 2460, 3000, 3550, 4090],
+    "starting_signals_m": [60, 2460]
+  }
+}

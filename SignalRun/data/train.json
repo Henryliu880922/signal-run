@@ -1,0 +1,16 @@
+{
+  "name": "4 節通勤電車",
+  "cars": 4,
+  "empty_tons": 136,
+  "max_speed_kmh": 120,
+  "max_reverse_kmh": 25,
+  "max_acceleration_kmhs": 3.5,
+  "max_service_brake_kmhs": 4.6,
+  "emergency_brake_kmhs": 5.6,
+  "power_notches": 4,
+  "brake_notches": 7,
+  "car_length_m": 20,
+  "power_taper_from_kmh": 45,
+  "running_resistance_kmhs": 0.08,
+  "response_kmhs_per_s": 6.0
+}

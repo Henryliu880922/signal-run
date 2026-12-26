@@ -1,0 +1,8 @@
+.godot/
+.idea/
+.DS_Store
+android/
+*.jks
+*.keystore
+*.apk
+*.aab
