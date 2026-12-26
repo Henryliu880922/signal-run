@@ -281,12 +281,12 @@ theme_override_styles/panel = SubResource("panel")
 [node name="Box" type="VBoxContainer" parent="SettingsPanel/Center/Panel"]
 custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
-theme_override_constants/separation = 18
+theme_override_constants/separation = 12
 
 [node name="Heading" type="Label" parent="SettingsPanel/Center/Panel/Box"]
 layout_mode = 2
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 48
+theme_override_font_sizes/font_size = 38
 text = "設定"
 
 [node name="QualityLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
@@ -305,6 +305,28 @@ theme_override_constants/separation = 12
 script = ExtResource("3")
 
 [node name="QualityNote" type="Label" parent="SettingsPanel/Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+text = ""
+
+[node name="EnhanceLine" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Label" type="Label" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "畫質增強"
+
+[node name="EnhanceRow" type="HBoxContainer" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="EnhanceNote" type="Label" parent="SettingsPanel/Center/Panel/Box/EnhanceLine"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)

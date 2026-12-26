@@ -90,6 +90,7 @@ static func restore(text: String) -> bool:
 static func _current() -> Dictionary:
 	return {
 		"quality": Quality.choice,
+		"enhance": Enhance.choice,
 		"show_fps": is_fps_shown,
 		"fps_limit": fps_limit,
 		"show_map": is_map_shown,
@@ -108,6 +109,7 @@ static func _current() -> Dictionary:
 ## 只採用認得的值，其他的維持原樣。
 static func _use(saved: Dictionary) -> void:
 	Quality.choice = _known(saved.get("quality"), Quality.options(), Quality.choice)
+	Enhance.choice = _known(saved.get("enhance"), Enhance.LEVELS, Enhance.choice)
 	if saved.get("show_fps") is bool:
 		is_fps_shown = saved["show_fps"]
 	if saved.get("show_map") is bool:

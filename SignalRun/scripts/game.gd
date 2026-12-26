@@ -86,6 +86,7 @@ func _advance(ratio: float) -> void:
 
 func _prepare() -> void:
 	Quality.apply(get_viewport(), %Sun)
+	Enhance.add_to(self, %WorldEnvironment.environment)
 	Surfaces.prepare()
 	if Quality.is_simple():
 		_dashboard_viewport.size = DASHBOARD_SMALL
@@ -461,6 +462,8 @@ func _adjust_quality(delta: float) -> void:
 		FrameWatch.Advice.LOWER:
 			if Quality.lower_auto():
 				Quality.apply(get_viewport(), %Sun)
+				for layer in find_children("*", "Enhance", false, false):
+					layer.update_step()
 				_atmosphere.show_weather(_weather)
 				GameSettings.save()
 		FrameWatch.Advice.RAISE:

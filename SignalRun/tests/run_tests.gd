@@ -737,6 +737,7 @@ func _test_settings_backup() -> void:
 		DirAccess.remove_absolute(path)
 	var before := GameSettings.to_backup()
 	Quality.choose("fine")
+	Enhance.choice = "full"
 	GameSettings.is_fps_shown = true
 	GameSettings.fps_limit = "30"
 	GameSettings.is_map_shown = false
@@ -757,6 +758,15 @@ func _test_settings_backup() -> void:
 	_check(Quality.choice == Quality.AUTO and not GameSettings.is_fps_shown and Records.best("test") == 80, "還原舊備份會換回設定，紀錄不會被刪掉")
 	DirAccess.remove_absolute(Records.PATH)
 	_check(GameSettings.restore(backup) and GameSettings.is_fps_shown and Engine.max_fps == 30 and Quality.level() == "fine" and RunConditions.weather_choice == "rain" and RunConditions.time_choice == "night" and RunConditions.from_station == 2 and RunConditions.to_station == 0 and Records.best("test") == 80 and Records.runs().size() == 2 and Records.runs()[1] == run, "備份可以完整還原設定、最佳紀錄和每趟成績")
+	_check(Enhance.choice == "full", "備份也會記住畫質增強")
+	GameSettings.restore(before)
+	_check(Enhance.choice == Enhance.DEFAULT, "畫質增強預設是關")
+	var plain := Environment.new()
+	var stage := Node.new()
+	Enhance.add_to(stage, plain)
+	_check(stage.get_child_count() == 0 and not plain.glow_enabled, "畫質增強選「關」時什麼都不加")
+	stage.free()
+	GameSettings.restore(backup)
 	_check(not GameSettings.is_map_shown and GameSettings.map_window == Rect2(300, 40, 260, 240) and GameSettings.map_span_m == 2000.0, "備份也會記住小地圖")
 	Records.submit("test", 95)
 	Records.add_run(run.merged({"date": "2026-01-04 00:00:00"}, true))

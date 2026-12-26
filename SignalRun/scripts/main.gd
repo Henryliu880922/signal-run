@@ -22,6 +22,7 @@ const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或�
 @onready var _route_label: Label = %RouteLabel
 @onready var _version_label: Label = %VersionLabel
 @onready var _quality_row: ChoiceRow = %QualityRow
+@onready var _enhance_row: ChoiceRow = %EnhanceRow
 @onready var _fps_row: ChoiceRow = %FpsRow
 @onready var _fps_limit_row: ChoiceRow = %FpsLimitRow
 @onready var _quality_note: Label = %QualityNote
@@ -45,6 +46,8 @@ func _ready() -> void:
 	_backup_picker.restored.connect(_on_backup_restored)
 	_quality_row.setup(Quality.options_with_advice(), Quality.choice)
 	_quality_row.chosen.connect(_choose_quality)
+	_enhance_row.setup(Enhance.LEVELS, Enhance.choice)
+	_enhance_row.chosen.connect(_choose_enhance)
 	_fps_row.setup(FPS_OPTIONS, _fps_key())
 	_fps_row.chosen.connect(_choose_fps)
 	_fps_limit_row.setup(GameSettings.FPS_LIMITS, GameSettings.fps_limit)
@@ -64,6 +67,7 @@ func _open_privacy() -> void:
 
 func _open_settings() -> void:
 	_quality_note.text = Quality.describe()
+	%EnhanceNote.text = Enhance.describe()
 	%DeviceLabel.text = Device.describe()
 	_backup_note.text = BACKUP_HINT
 	_settings_panel.show()
@@ -72,6 +76,12 @@ func _open_settings() -> void:
 func _choose_quality(key: String) -> void:
 	Quality.choose(key)
 	_quality_note.text = Quality.describe()
+	GameSettings.save()
+
+
+func _choose_enhance(key: String) -> void:
+	Enhance.choice = key
+	%EnhanceNote.text = Enhance.describe()
 	GameSettings.save()
 
 
@@ -101,6 +111,7 @@ func _on_backup_restored(is_ok: bool) -> void:
 	_open_settings()
 	_backup_note.text = "還原好了"
 	_quality_row.select(Quality.choice)
+	_enhance_row.select(Enhance.choice)
 	_fps_row.select(_fps_key())
 	_fps_limit_row.select(GameSettings.fps_limit)
 	_from_row.select(str(RunConditions.from_station))
