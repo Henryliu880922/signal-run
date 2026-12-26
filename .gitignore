@@ -19,3 +19,4 @@ SignalRun-Android/app/src/main/assets/
 # 開發說明只留在這台電腦
 SignalRun/README.md
 SignalRun-Android/README.md
+native-debug-symbols-godot-*.zip

@@ -49,6 +49,20 @@ android {
         }
     }
 
+    buildTypes {
+        release {
+            // Run the release build on the phone too, so R8 is tested before the store sees it.
+            isDefault = true
+            isMinifyEnabled = true
+            // Godot looks some resources up by name, and its own template keeps this off.
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

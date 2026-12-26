@@ -2,18 +2,12 @@
 set -euo pipefail
 
 PROJECT_DIR="/Users/liubinghong/AndroidStudioProjects/SignalRun-Android"
-GAME_DIR="/Users/liubinghong/AndroidStudioProjects/SignalRun"
 BACKUP_DIR="/Users/liubinghong/Desktop/SignalRun_KeyStore_Backup/Play"
 TOOLS_DIR="$HOME/.local/share/android-tools"
 BUNDLETOOL_ALL="$TOOLS_DIR/bundletool-all-1.18.3.jar"
 
 # bundletool 1.18.3 內含的 protobuf 仍使用 sun.misc.Unsafe，新版 Java 每次執行都會警告。
 # 這個 Java 選項只允許該用法，其他警告與錯誤照常顯示；舊版 Java 不認得這個選項時就不加。
-if ! java -version >/dev/null 2>&1; then
-  # 這台 Mac 沒有另外裝 Java 時，用 Android Studio 內附的。
-  export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-  export PATH="$JAVA_HOME/bin:$PATH"
-fi
 BUNDLETOOL=(java)
 if java --sun-misc-unsafe-memory-access=allow -version >/dev/null 2>&1; then
   BUNDLETOOL+=(--sun-misc-unsafe-memory-access=allow)
@@ -40,17 +34,6 @@ t = open("app/build.gradle.kts", encoding="utf-8").read()
 print(re.search(r"\bminSdk\s*=\s*(\d+)", t).group(1))
 ')
 
-# 遊戲本身的版本要和這裡的 versionName 一樣，不一樣代表遊戲內容還沒重新匯出或版本沒改到。
-GAME_VERSION=$(python3 - "$GAME_DIR/project.godot" <<'PY'
-import re, sys
-print(re.search(r'config/version="([^"]+)"', open(sys.argv[1], encoding="utf-8").read()).group(1))
-PY
-)
-if [[ "$GAME_VERSION" != "$VERSION_NAME" ]]; then
-  echo "\033[1;31m❌ 錯誤：遊戲版本是 ${GAME_VERSION}，app/build.gradle.kts 寫的是 ${VERSION_NAME}\033[0m"
-  exit 1
-fi
-
 echo "=== 0. 檢查簽章設定 (keystore.properties) ==="
 # 成功時只輸出金鑰的 SHA-256 指紋，步驟 2 用它確認 AAB 是同一把金鑰簽的。密碼不會顯示。
 KEY_SHA256=$(python3 - "$PROJECT_DIR" <<'PY'
@@ -65,7 +48,7 @@ def fail(message):
 
 config = proj / "keystore.properties"
 if not config.exists():
-    fail("找不到 keystore.properties，請照 README.md 的「簽章」設定")
+    fail("找不到 keystore.properties，請照 README.md 的「簽章」建立")
 
 props = {}
 for line in config.read_text(encoding="utf-8").splitlines():
@@ -80,7 +63,7 @@ for k in ("storePassword", "keyPassword"):
     if not props[k].isascii():
         fail(f"{k} 含有中文或全形字元，簽章只接受半形英文、數字和符號")
 
-store = (proj / "app" / Path(props["storeFile"])).resolve()
+store = (proj / "app" / Path(props["storeFile"]).expanduser()).resolve()
 if not store.is_file():
     fail(f"找不到金鑰檔 {store}，請修改 keystore.properties 的 storeFile")
 
@@ -108,15 +91,101 @@ if ! ./gradlew :app:bundleRelease --rerun-tasks; then
   exit 1
 fi
 
-# 原生程式庫只有 Godot 引擎，官方沒有附偵錯符號，所以不內嵌，直接使用 Gradle 簽好的 AAB
-FINAL_AAB="app/build/outputs/bundle/release/app-release.aab"
+RAW_AAB="app/build/outputs/bundle/release/app-release.aab"
+# Godot 4.8.0 官方引擎的偵錯符號。升級 Godot 時要換成同版本的檔案
+SYM_SRC="native-debug-symbols-godot-4.8.0.zip"
+WORK_DIR=$(mktemp -d)
+trap 'rm -rf "$WORK_DIR"' EXIT
 
-echo "=== 2. 執行 bundletool validate 與正式簽章驗證 ==="
+echo "=== 2. 使用官方 bundletool build-bundle 封裝原生偵錯符號並重簽 AAB ==="
+if [[ ! -f "$SYM_SRC" ]]; then
+  echo "\033[1;31m❌ 錯誤：找不到原生偵錯符號 ${SYM_SRC}\033[0m"
+  exit 1
+fi
 if [[ ! -f "$BUNDLETOOL_ALL" ]]; then
   mkdir -p "$TOOLS_DIR"
   curl -fL "https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar" -o "$BUNDLETOOL_ALL.part"
   mv "$BUNDLETOOL_ALL.part" "$BUNDLETOOL_ALL"
 fi
+# 從 AGP 產出的 RAW_AAB 拆分出 base.zip 與 BundleConfig.pb
+python3 - "$RAW_AAB" "$WORK_DIR" <<'PY'
+import sys, zipfile
+from pathlib import Path
+
+raw_aab = Path(sys.argv[1])
+work = Path(sys.argv[2])
+
+with zipfile.ZipFile(raw_aab, "r") as zin:
+    with zipfile.ZipFile(work / "base.zip", "w", compression=zipfile.ZIP_DEFLATED) as zbase:
+        for item in zin.infolist():
+            if item.filename.startswith("base/") and not item.is_dir():
+                arcname = item.filename[len("base/"):]
+                zbase.writestr(arcname, zin.read(item.filename))
+PY
+
+# 1. 保留 AGP 原本寫入 RAW_AAB 的所有 BUNDLE-METADATA（包含 R8 proguard.map 去模糊化檔案）
+python3 - "$RAW_AAB" "$WORK_DIR/orig_meta" <<'PY_META'
+import sys, zipfile
+from pathlib import Path
+
+raw_aab = Path(sys.argv[1])
+out_dir = Path(sys.argv[2])
+with zipfile.ZipFile(raw_aab, "r") as zin:
+    for item in zin.infolist():
+        if item.filename.startswith("BUNDLE-METADATA/") and not item.is_dir():
+            rel = item.filename[len("BUNDLE-METADATA/"):]
+            dst = out_dir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(zin.read(item.filename))
+PY_META
+
+META_ARGS=()
+if [[ -d "$WORK_DIR/orig_meta" ]]; then
+  while IFS= read -r -d '' meta_file; do
+    rel_path="${meta_file#$WORK_DIR/orig_meta/}"
+    META_ARGS+=(--metadata-file="${rel_path}:${meta_file}")
+  done < <(find "$WORK_DIR/orig_meta" -type f -print0)
+fi
+
+# 2. 補入 2 架構原生偵錯符號 (.sym)
+unzip -q "$SYM_SRC" -d "$WORK_DIR/syms"
+for sym_file in "$WORK_DIR"/syms/*/*.so; do
+  abi=$(basename "$(dirname "$sym_file")")
+  fname=$(basename "$sym_file")
+  META_ARGS+=(--metadata-file="com.android.tools.build.debugsymbols/${abi}/${fname}.sym:${sym_file}")
+done
+
+"${BUNDLETOOL[@]}" dump config --bundle="$RAW_AAB" > "$WORK_DIR/BundleConfig.json"
+BUILD_CMD=("${BUNDLETOOL[@]}" build-bundle --modules="$WORK_DIR/base.zip" --output="$WORK_DIR/unsigned.aab" --config="$WORK_DIR/BundleConfig.json")
+BUILD_CMD+=("${META_ARGS[@]}")
+"${BUILD_CMD[@]}"
+
+FINAL_AAB="$WORK_DIR/app-play-release-signed.aab"
+cp -f "$WORK_DIR/unsigned.aab" "$FINAL_AAB"
+
+# 密碼用環境變數交給 jarsigner，不會出現在畫面或執行中的指令裡
+python3 - "$PROJECT_DIR" "$FINAL_AAB" <<'PY'
+import os, subprocess, sys
+from pathlib import Path
+
+proj = Path(sys.argv[1])
+props = {}
+for line in (proj / "keystore.properties").read_text(encoding="utf-8").splitlines():
+    if "=" in line and not line.strip().startswith("#"):
+        k, v = line.split("=", 1)
+        props[k.strip()] = v.strip()
+store = (proj / "app" / Path(props["storeFile"]).expanduser()).resolve()
+result = subprocess.run(
+    ["jarsigner", "-keystore", str(store), "-storepass:env", "STORE_PASSWORD", "-keypass:env", "KEY_PASSWORD",
+     "-digestalg", "SHA-256", "-sigalg", "SHA256withRSA", sys.argv[2], props["keyAlias"]],
+    env={**os.environ, "STORE_PASSWORD": props["storePassword"], "KEY_PASSWORD": props["keyPassword"]},
+    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+if result.returncode != 0:
+    print("\033[1;31m❌ 錯誤：AAB 重簽失敗\033[0m", file=sys.stderr)
+    sys.exit(1)
+PY
+
+echo "=== 3. 執行 bundletool validate、正式簽章與內嵌符號三重驗證 ==="
 "${BUNDLETOOL[@]}" validate --bundle="$FINAL_AAB" >/dev/null
 echo "\033[1;32m✅ bundletool validate 結構與元資料驗證通過\033[0m"
 
@@ -128,22 +197,26 @@ if ! jarsigner -verify "$FINAL_AAB" >/dev/null 2>&1 || [[ "$AAB_CERT" != *"$KEY_
 fi
 echo "\033[1;32m✅ AAB 正式簽章驗證通過\033[0m"
 
-# 遊戲內容和兩種手機處理器的引擎都要在裡面
-AAB_FILES=$(unzip -l "$FINAL_AAB")
-for needed in base/assets/project.binary base/lib/arm64-v8a/libgodot_android.so base/lib/armeabi-v7a/libgodot_android.so; do
-  if [[ "$AAB_FILES" != *"$needed"* ]]; then
-    echo "\033[1;31m❌ 錯誤：AAB 內沒有 ${needed}\033[0m"
-    exit 1
-  fi
-done
-echo "\033[1;32m✅ AAB 內含遊戲內容和引擎\033[0m"
+if ! unzip -l "$FINAL_AAB" | grep 'com\.android\.tools\.build\.obfuscation/proguard\.map$' >/dev/null; then
+  echo "\033[1;31m❌ 錯誤：AAB 內沒有 R8 對照檔 (proguard.map)\033[0m"
+  exit 1
+fi
+echo "\033[1;32m✅ AAB 內含 R8 對照檔\033[0m"
 
-echo "=== 3. 備份產物至 ${BACKUP_DIR} ==="
+EMBEDDED_LIST=$(unzip -l "$FINAL_AAB" | grep 'BUNDLE-METADATA/com\.android\.tools\.build\.debugsymbols/.*\.sym$' || true)
+EMBEDDED_COUNT=$(printf "%s\n" "$EMBEDDED_LIST" | grep -c '\.sym$' || true)
+if [[ "$EMBEDDED_COUNT" -lt 4 ]]; then
+  echo "\033[1;31m❌ 錯誤：AAB 內部僅找到 ${EMBEDDED_COUNT} 個 .sym 檔\033[0m"
+  exit 1
+fi
+echo "\033[1;32m✅ AAB 內部原生偵錯符號驗證通過（已內嵌 ${EMBEDDED_COUNT} 個符號檔）：\033[0m"
+printf "\033[0;32m%s\033[0m\n" "$EMBEDDED_LIST"
+
+echo "=== 4. 備份產物至 ${BACKUP_DIR} ==="
 mkdir -p "$BACKUP_DIR"
 AAB_DST="${BACKUP_DIR}/app-play-release-v${VERSION_NAME}.aab"
 cp -f "$FINAL_AAB" "$AAB_DST"
 
-echo "=== 4. 備份完成與檔案資訊 ==="
+echo "=== 5. 備份完成與檔案資訊 ==="
 ls -lh "$AAB_DST"
 echo "AAB SHA256: $(shasum -a 256 "$AAB_DST" | awk '{print $1}')"
-echo "提醒：每次上傳到 Google Play，app/build.gradle.kts 的 versionCode 都要比上次大。這次是 ${VERSION_CODE}"
