@@ -1,0 +1,38 @@
+{
+  "name": "山海線",
+  "length_m": 6200,
+  "speed_limit_kmh": 130,
+  "scenery": "coast",
+  "tunnels": [
+    { "name": "滝野トンネル", "from_m": 1180, "to_m": 1720 }
+  ],
+  "sea": [
+    { "from_m": 3700, "to_m": 5550, "side": 1 }
+  ],
+  "stations": [
+    { "name": "山本", "kana": "やまもと", "roman": "Yamamoto", "voice": "yamamoto", "position_m": 0, "arrive_s": 0, "depart_s": 0 },
+    { "name": "滝野", "kana": "たきの", "roman": "Takino", "voice": "takino", "position_m": 2900, "arrive_s": 165, "depart_s": 205 },
+    { "name": "白浜", "kana": "しらはま", "roman": "Shirahama", "voice": "shirahama", "position_m": 6200, "arrive_s": 375, "depart_s": 375 }
+  ],
+  "signals_m": [60, 610, 1120, 1780, 2240, 2790, 2960, 3480, 4000, 4520, 5050, 5570, 6090],
+  "starting_signals_m": [60, 2960],
+  "speed_limits": [
+    { "from_m": 480, "to_m": 800, "limit_kmh": 85, "reason": "彎道", "turn": 1 },
+    { "from_m": 2150, "to_m": 2450, "limit_kmh": 90, "reason": "彎道", "turn": -1 },
+    { "from_m": 3950, "to_m": 4300, "limit_kmh": 100, "reason": "彎道", "turn": -1, "radius_m": 700 },
+    { "from_m": 4800, "to_m": 5150, "limit_kmh": 100, "reason": "彎道", "turn": 1, "radius_m": 700 }
+  ],
+  "gradients": [
+    { "from_m": 300, "to_m": 1150, "permille": 25 },
+    { "from_m": 1750, "to_m": 2500, "permille": -22 },
+    { "from_m": 3050, "to_m": 3500, "permille": -15 }
+  ],
+  "crossings_m": [],
+  "substations_m": [200, 2600, 3300, 5900],
+  "back": {
+    "arrive_s": [0, 175, 375],
+    "depart_s": [0, 215, 375],
+    "signals_m": [60, 580, 1100, 1620, 2150, 2670, 3190, 3360, 3910, 4420, 5080, 5540, 6090],
+    "starting_signals_m": [60, 3360]
+  }
+}

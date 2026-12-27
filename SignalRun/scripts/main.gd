@@ -99,8 +99,8 @@ func _setup_route() -> void:
 	var stations: Array = GameData.load_route()["stations"]
 	for i in stations.size():
 		stops[str(i)] = stations[i]
-	_from_row.setup(stops, str(RunConditions.from_station))
-	_to_row.setup(stops, str(RunConditions.to_station))
+	_from_row.setup(stops, str(RunConditions.from_station), true)
+	_to_row.setup(stops, str(RunConditions.to_station), true)
 	_traffic_row.setup(GameData.load_traffic(), RunConditions.traffic)
 	_show_run()
 
@@ -149,4 +149,4 @@ func _show_run() -> void:
 	if RunConditions.start_choice == "cold":
 		place = "　從%s的機廠啟動" % RunConditions.yard_station()
 	var best := Records.best(GameData.record_key())
-	_route_label.text = "%s（%.1f 公里）" % [" → ".join(names), length / 1000.0] + ("　最佳紀錄 %d 分" % best if best >= 0 else "") + place
+	_route_label.text = "%s（%.1f 公里，%d 節車廂）" % [" → ".join(names), length / 1000.0, GameData.load_train()["cars"]] + ("　最佳紀錄 %d 分" % best if best >= 0 else "") + place

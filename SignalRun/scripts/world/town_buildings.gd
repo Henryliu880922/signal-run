@@ -39,6 +39,8 @@ var _random := RandomNumberGenerator.new()
 var _chunks := {}
 ## 已經有房子的範圍：[哪一側, 從幾公尺, 到幾公尺, 離本線多遠, 到多遠]。
 var _taken: Array[Array] = []
+## 每一段路已經蓋了房子的四個角。
+var _plots := {}
 
 
 static func is_installed() -> bool:
@@ -106,6 +108,18 @@ func _is_free(side: float, middle: float, away: float, size: Vector3) -> bool:
 	return true
 
 
+## 彎道內側的房子會越靠越近，碰到已經蓋好的就不蓋。
+func _is_crowded(plot: PackedVector2Array, chunk: int) -> bool:
+	for near in range(chunk - 1, chunk + 2):
+		for other: PackedVector2Array in _plots.get(near, []):
+			if plot[0].distance_squared_to(other[0]) < 3600.0 and not Geometry2D.intersect_polygons(plot, other).is_empty():
+				return true
+	if not _plots.has(chunk):
+		_plots[chunk] = []
+	_plots[chunk].append(plot)
+	return false
+
+
 ## 平交道的馬路和變電所旁邊要空出來。
 func _is_clear(middle: float, half: float) -> bool:
 	for place: float in _route.crossings + _route.substations:
@@ -121,6 +135,12 @@ func _put(kind: String, side: float, middle: float, away: float, size: Vector3) 
 	var across := Vector3(-ahead.z, 0, ahead.x).normalized()
 	var facing := -side * across
 	var place := Transform3D(Basis(Vector3.UP.cross(facing), Vector3.UP, facing), track.origin + side * away * across + Vector3(0, TrackWorld.GROUND_Y - 0.05, 0))
+	var plot := PackedVector2Array()
+	for corner: Vector2 in [Vector2(-0.5, 0), Vector2(0.5, 0), Vector2(0.5, -1), Vector2(-0.5, -1)]:
+		var spot := place * Vector3(corner.x * size.x, 0, corner.y * size.z)
+		plot.append(Vector2(spot.x, spot.z))
+	if _is_crowded(plot, floori(middle / CHUNK_M)):
+		return
 	_taken.append([side, middle - size.x / 2.0, middle + size.x / 2.0, away, away + size.z])
 	var key := Vector2i(floori(middle / CHUNK_M), int(side))
 	if not _chunks.has(key):

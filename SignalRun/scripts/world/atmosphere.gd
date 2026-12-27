@@ -3,6 +3,7 @@ extends Node3D
 ## 依天氣和時間設定天空、光線、霧、車頭燈和雨。這個節點會跟著鏡頭移動。
 
 const MOUNTAIN := Color("53708a")
+const WATER := Color("1f5a6b")
 const RAIN_COLOR := Color(0.80, 0.86, 0.93, 0.6)
 const RAIN_FALL_MPS := 9.0
 ## 眼睛看到的雨是一條線，長度等於這段時間裡移動的距離。
@@ -11,6 +12,10 @@ const MAX_STREAK_M := 1.3
 
 var _environment: Environment
 var _sun: DirectionalLight3D
+## 在隧道裡多暗，0 是外面，1 是完全在隧道裡。
+var _shade := 0.0
+## 天氣和時間決定的亮度，進隧道時照比例變暗。
+var _daylight := { "sun": 0.0, "ambient": 0.0, "fog": 0.0 }
 var _rain_material := ShaderMaterial.new()
 
 @onready var _headlight: SpotLight3D = %Headlight
@@ -58,19 +63,34 @@ func show_weather(shift: WeatherShift) -> void:
 	sky_material.set_shader_parameter("stars", clampf(1.0 - gray * 1.6, 0.0, 1.0) if is_night else 0.0)
 	Surfaces.set_wet(clampf((shift.value("gray") - 0.8) * 10.0, 0.0, 1.0) if shift.nearest() == "rain" else 0.0)
 	_environment.ambient_light_color = _toward_gray(time["ambient"], gray * 0.5)
-	_environment.ambient_light_energy = time["ambient_energy"]
+	_daylight = { "sun": time["sun"] * shift.value("sun") * Quality.sun_factor(), "ambient": time["ambient_energy"], "fog": fog }
 	_environment.fog_light_color = horizon
-	_environment.fog_density = fog
 	# 霧濃時，天空也要一起變白，遠景才不會有明顯交界。
 	_environment.fog_sky_affect = clampf((fog - 0.004) * 60.0, 0.0, 0.85)
-	_sun.light_energy = time["sun"] * shift.value("sun") * Quality.sun_factor()
+	Surfaces.shader("water").set_shader_parameter("horizon", _toward_gray(horizon, 0.15))
+	Surfaces.shader("water").set_shader_parameter("deep", WATER.lerp(horizon, 0.12) * maxf(horizon.get_luminance(), 0.12))
+	_show_shade()
 	_rain.emitting = shift.nearest() == "rain"
+
+
+## amount 是眼睛在隧道裡多深。
+func shade(amount: float) -> void:
+	if not is_equal_approx(amount, _shade):
+		_shade = amount
+		_show_shade()
+
+
+func _show_shade() -> void:
+	_sun.light_energy = _daylight["sun"] * (1.0 - 0.97 * _shade)
+	_environment.ambient_light_energy = _daylight["ambient"] * (1.0 - 0.6 * _shade)
+	_environment.fog_density = _daylight["fog"] * (1.0 - 0.9 * _shade)
 
 
 ## 玻璃上的水滴映出來的天空亮度。
 func sky_light() -> Color:
 	# 晚上還有車頭燈和街燈，水滴不會全黑。
-	return _environment.fog_light_color.lerp(Color.WHITE, 0.22) if RunConditions.lights_on() else _environment.fog_light_color
+	var light := _environment.fog_light_color.lerp(Color.WHITE, 0.22) if RunConditions.lights_on() else _environment.fog_light_color
+	return light.darkened(0.78 * _shade)
 
 
 func light_ahead(is_lit: bool) -> void:

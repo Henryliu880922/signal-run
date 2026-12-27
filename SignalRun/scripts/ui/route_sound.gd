@@ -1,6 +1,6 @@
 class_name RouteSound
 extends SoundBox
-## 路況聲音：鋼軌接縫、彎道、下雨，以及前方號誌變化的提示音。
+## 路況聲音：鋼軌接縫、彎道、隧道、下雨，以及前方號誌變化的提示音。
 
 const RAIL_LENGTH_M := 25.0
 ## 駕駛室聽得到的輪子，離車頭的距離和音量。
@@ -11,6 +11,10 @@ const CURVE_FULL_KMH := 60.0
 ## 鋼軌淋濕後，彎道的摩擦聲會變小。
 const WET_CURVE := 0.45
 const RAIN_LEVEL := 0.3
+## 進隧道後轟隆聲慢慢變大，開得越快越大聲。
+const TUNNEL_LEVEL := 0.5
+const TUNNEL_EASE_M := 25.0
+const TUNNEL_FULL_KMH := 100.0
 const CHIME_LEVEL := 0.4
 const WIPER_LEVEL := 0.3
 
@@ -21,7 +25,7 @@ var _last_aspect := SignalSystem.Aspect.GREEN
 
 
 func _ready() -> void:
-	add_loops(["curve", "rain"])
+	add_loops(["curve", "rain", "tunnel"])
 	for i in AXLES.size():
 		_shots["axle%d" % i] = _add_player("rail_joint", 2)
 	add_shots(["signal_better", "signal_worse"])
@@ -42,7 +46,10 @@ func update_from(session: DriveSession, delta: float) -> void:
 	if session.route.is_on_curve(train.position_m, train.length_m):
 		curve = smoothstep(CURVE_FROM_KMH, CURVE_FULL_KMH, kmh) * (WET_CURVE if is_raining else 1.0)
 	set_loop("curve", 0.22 * curve, 0.92 + kmh / 750.0, delta)
-	set_loop("rain", RAIN_LEVEL if is_raining else 0.0, 1.0, delta)
+	var inside := clampf(session.route.tunnel_depth(train.position_m) / TUNNEL_EASE_M, 0.0, 1.0)
+	set_loop("tunnel", TUNNEL_LEVEL * inside * sqrt(clampf(kmh / TUNNEL_FULL_KMH, 0.0, 1.0)), 0.8 + kmh / 300.0, delta)
+	# 隧道裡淋不到雨。
+	set_loop("rain", RAIN_LEVEL * (1.0 - inside) if is_raining else 0.0, 1.0, delta)
 	_play_signal_change(next_aspect(session))
 
 

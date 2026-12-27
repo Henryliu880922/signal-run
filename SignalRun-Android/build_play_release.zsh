@@ -2,7 +2,7 @@
 set -euo pipefail
 
 PROJECT_DIR="/Users/liubinghong/AndroidStudioProjects/SignalRun-Android"
-BACKUP_DIR="/Users/liubinghong/Desktop/SignalRun_KeyStore_Backup/Play"
+OUTPUT_DIR="/Users/liubinghong/Desktop/SignalRun_KeyStore_Backup/Play"
 TOOLS_DIR="$HOME/.local/share/android-tools"
 BUNDLETOOL_ALL="$TOOLS_DIR/bundletool-all-1.18.3.jar"
 
@@ -212,11 +212,11 @@ fi
 echo "\033[1;32m✅ AAB 內部原生偵錯符號驗證通過（已內嵌 ${EMBEDDED_COUNT} 個符號檔）：\033[0m"
 printf "\033[0;32m%s\033[0m\n" "$EMBEDDED_LIST"
 
-echo "=== 4. 備份產物至 ${BACKUP_DIR} ==="
-mkdir -p "$BACKUP_DIR"
-AAB_DST="${BACKUP_DIR}/app-play-release-v${VERSION_NAME}.aab"
+echo "=== 4. 輸出 AAB 至 ${OUTPUT_DIR}（直接取代上一版，不留備份） ==="
+mkdir -p "$OUTPUT_DIR"
+AAB_DST="${OUTPUT_DIR}/app-play-release-v${VERSION_NAME}.aab"
 cp -f "$FINAL_AAB" "$AAB_DST"
 
-echo "=== 5. 備份完成與檔案資訊 ==="
+echo "=== 5. 匯出完成：v${VERSION_NAME} (versionCode=${VERSION_CODE}) ==="
 ls -lh "$AAB_DST"
 echo "AAB SHA256: $(shasum -a 256 "$AAB_DST" | awk '{print $1}')"

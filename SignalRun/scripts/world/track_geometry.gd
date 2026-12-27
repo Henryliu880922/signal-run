@@ -5,7 +5,7 @@ extends RefCounted
 const STEP_M := 5.0
 const START_M := -700.0
 const EXTRA_M := 900.0
-## 彎道半徑。限速區間就是彎道所在位置。
+## 彎道半徑，路線檔可以用 radius_m 改。限速區間就是彎道所在位置。
 const CURVE_RADIUS_M := 450.0
 const EASE_M := 80.0
 
@@ -48,5 +48,5 @@ func _curvature(route: Route, distance: float) -> float:
 	for section: Dictionary in route.speed_limits:
 		if distance >= section["from_m"] and distance < section["to_m"]:
 			var edge := minf(distance - section["from_m"], section["to_m"] - distance)
-			return section.get("turn", 1) * minf(1.0, edge / EASE_M) / CURVE_RADIUS_M
+			return section.get("turn", 1) * minf(1.0, edge / EASE_M) / section.get("radius_m", CURVE_RADIUS_M)
 	return 0.0

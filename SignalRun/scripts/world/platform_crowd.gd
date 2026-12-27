@@ -17,6 +17,7 @@ const WALK_M := 7.0
 const MAX_LEAVERS := 36
 
 var _geometry: TrackGeometry
+var _look: TrainLook
 var _stops: Array[float] = []
 var _meshes: Array[ArrayMesh] = []
 var _faces: Array[ArrayMesh] = []
@@ -26,7 +27,8 @@ var _leavers: Array[Dictionary] = []
 var _random := RandomNumberGenerator.new()
 
 
-func build(geometry: TrackGeometry, route: Route, waiting: Array[int], opposite_count: int) -> void:
+func build(geometry: TrackGeometry, route: Route, waiting: Array[int], opposite_count: int, look: TrainLook) -> void:
+	_look = look
 	_geometry = geometry
 	_random.seed = 4
 	_meshes = PersonModel.make_all(false, Surfaces.coat("matte"), false)
@@ -37,7 +39,7 @@ func build(geometry: TrackGeometry, route: Route, waiting: Array[int], opposite_
 		var people := []
 		for k in waiting[i]:
 			var door := stop - _door_offset(k)
-			var x := -2.9 - 0.6 * floori(float(k) / FrontTrainModel.DOOR_COUNT) - _random.randf_range(0.0, 0.3)
+			var x := -2.9 - 0.6 * floori(float(k) / _look.door_count()) - _random.randf_range(0.0, 0.3)
 			var along := door + _random.randf_range(0.7, 1.5) * (1.0 if k % 2 == 0 else -1.0)
 			var node := _add_person()
 			_put(node, along, x, -PI / 2.0 + _random.randf_range(-0.5, 0.5))
@@ -93,7 +95,7 @@ func _walk_away(person: Dictionary, delta: float) -> void:
 
 ## 第 k 個人用哪一個車門，回傳離車頭的距離。
 func _door_offset(k: int) -> float:
-	return FrontTrainModel.door_offset(k * 5 % FrontTrainModel.DOOR_COUNT)
+	return _look.door_offset(k * 5 % _look.door_count())
 
 
 ## turn 是面向的角度，0 是行駛方向，-PI / 2 是面向右側。

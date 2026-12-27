@@ -79,7 +79,7 @@ func _init(train_config: Dictionary, route_config: Dictionary, brake_factor := 1
 	_arrive_overrides = traffic.get("arrive_s", [])
 	if traffic.get("random_signals", false):
 		holds = SignalHolds.new(route, signals, random)
-	platform = PlatformStop.new(route.stations.size(), route.last_station, random, period)
+	platform = PlatformStop.new(route.stations.size(), route.last_station, random, ServicePeriod.for_cars(period, train_config["cars"]))
 	if from_yard:
 		_start_from_yard()
 	oncoming = OncomingTrain.new(random, period["oncoming_s"])

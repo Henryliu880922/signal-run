@@ -17,9 +17,23 @@ const OFF_PEAK := {
 	"opposite": 7, "oncoming_s": Vector2(30, 75), "road_s": Vector2(4, 13),
 }
 
+const USUAL_CARS := 4
+
 
 static func at(hour: float) -> Dictionary:
 	for span in PEAK_HOURS:
 		if hour >= span.x and hour < span.y:
 			return PEAK
 	return OFF_PEAK
+
+
+## 上面的人數是 4 節車廂的。短的列車，等車和上下車的人也比較少。
+static func for_cars(period: Dictionary, cars: int) -> Dictionary:
+	if cars == USUAL_CARS:
+		return period
+	var part := float(cars) / USUAL_CARS
+	var scaled := period.duplicate()
+	scaled["first_load"] = roundi(period["first_load"] * part)
+	for key: String in ["waiting", "leaving"]:
+		scaled[key] = Vector2i((Vector2(period[key]) * part).ceil())
+	return scaled

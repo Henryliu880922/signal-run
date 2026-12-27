@@ -12,6 +12,15 @@ func _init() -> void:
 	await process_frame
 	Quality.choice = "smooth"
 	Surfaces.prepare()
+	for key: String in Packs.all(Packs.ROUTES):
+		RunConditions.choose_route(key)
+		print("── ", GameData.load_route()["name"])
+		await _test_route()
+	print("全部通過" if _failures == 0 else "有 %d 項沒通過" % _failures)
+	quit(_failures)
+
+
+func _test_route() -> void:
 	var route: Route = Route.new(GameData.load_run_route())
 	var world := TrackWorld.new()
 	root.add_child(world)
@@ -22,8 +31,7 @@ func _init() -> void:
 		_test_places(world, route)
 	else:
 		print("略過  沒有 assets/licensed，用原本的簡單房子")
-	print("全部通過" if _failures == 0 else "有 %d 項沒通過" % _failures)
-	quit(_failures)
+	world.queue_free()
 
 
 func _test_places(world: TrackWorld, route: Route) -> void:

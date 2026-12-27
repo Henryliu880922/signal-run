@@ -5,6 +5,7 @@ extends Node3D
 
 const RAIL_TOP := TrackWorld.RAIL_TOP
 ## 停車線在本線左邊，車庫一共蓋住四條軌道。
+const PARKED_CARS := 4
 const SIDINGS: Array[float] = [-4.4, -8.8]
 const TRACKS: Array[float] = [-8.8, -4.4, 0.0, TrackWorld.OPPOSITE_X]
 const LEFT_WALL := -11.7
@@ -199,9 +200,9 @@ func _add_parked_trains(lights_on: bool) -> void:
 	for i in count:
 		var train := FrontTrainModel.new()
 		add_child(train)
-		train.build(FrontTrainModel.CARS, lights_on)
+		train.build(PARKED_CARS, lights_on)
 		train.set_pantograph(0.0)
-		var length := FrontTrainModel.CARS * FrontTrainModel.CAR_LENGTH_M
+		var length := PARKED_CARS * FrontTrainModel.CAR_LENGTH_M
 		var out := Yard.STOP_M - i * 6.0
 		train.place(_base_m + out if _way > 0.0 else _base_m - out + length, _world.geometry, SIDINGS[i])
 		train.set_view(Quality.view_m())

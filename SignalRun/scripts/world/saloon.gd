@@ -31,6 +31,12 @@ const DOOR_HALF := FrontTrainModel.DOOR_LEAF_M
 const SEAT_Y := FLOOR_Y + 0.43
 const SEAT_DEPTH := 0.5
 const SEAT_PITCH_M := 0.56
+## 一扇車窗大約多長。
+const PANE_M := 1.8
+## 面向前方的座椅，前後兩排的距離，和左右兩個位子離車廂中間多遠。
+const ROW_PITCH_M := 0.94
+const ROW_SEATS: Array[float] = [0.6, 1.08]
+const ROW_SEAT_M := 0.47
 const STRAP_X := 0.72
 const STRAP_Y := 3.12
 const STRAP_PITCH_M := 0.42
@@ -43,6 +49,7 @@ const SEAT_SECTION: Array[Vector2] = [
 ]
 const SEAT_PICTURE: Array[float] = [1.0, 0.97, 0.94, 0.91, 0.87, 0.72, 0.56, 0.51, 0.46, 0.2, 0.07, 0.04, 0.02, 0.0]
 
+var _look: TrainLook
 var _batch := MeshBatch.new()
 var _is_simple := Quality.is_simple()
 ## 窗外側的水滴。
@@ -56,7 +63,8 @@ var _shown_count := -1
 
 
 ## rain 是和駕駛室共用的玻璃雨滴。
-func build(route: Route, rain: RainGlass) -> void:
+func build(route: Route, rain: RainGlass, look: TrainLook) -> void:
+	_look = look
 	_rain = rain
 	_add_shell()
 	for side: float in [-1.0, 1.0]:
@@ -65,7 +73,8 @@ func build(route: Route, rain: RainGlass) -> void:
 	_add_ceiling_fittings()
 	_batch.commit(self, 0.0)
 	_add_wet_pane(self, _rain_batch)
-	_add_straps()
+	if not _look.has_seat_rows:
+		_add_straps()
 	_add_doors()
 	_add_signs(route)
 	_add_people()
@@ -92,7 +101,7 @@ func _add_wet_pane(parent: Node3D, batch: MeshBatch) -> void:
 func update_from(load_count: int, opening: float, next_name: String) -> void:
 	for leaf in _leaves:
 		leaf[0].position.z = leaf[1] + leaf[2] * opening * DOOR_HALF * 0.95
-	var count := mini(_people.size(), ceili(float(load_count) / FrontTrainModel.CARS))
+	var count := mini(_people.size(), ceili(float(load_count) / _look.cars))
 	if count != _shown_count:
 		_shown_count = count
 		for i in _people.size():
@@ -115,7 +124,7 @@ func _add_shell() -> void:
 			var cover := RoundMesh.new()
 			cover.stack(Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(side * 0.45, CEILING_Y - 0.03, (i - 6.5) * 1.34)), RoundMesh.rectangle(Vector2(0.2, 1.27), 0.03, _corner()), [Vector2(0, 0), Vector2(-0.004, 0.018), Vector2(-0.03, 0.03)], [Color.WHITE])
 			_batch.rounded(Transform3D.IDENTITY, cover, _material(LAMP, true))
-		for spot: float in FrontTrainModel.DOOR_SPOTS:
+		for spot in _look.door_spots:
 			_box(Vector3(side * (HALF_WIDTH - 0.13), FLOOR_Y + 0.005, spot), Vector3(0.14, 0.01, DOOR_HALF * 2.0), FLOOR_MARK)
 
 
@@ -123,18 +132,25 @@ func _add_shell() -> void:
 func _add_side(side: float) -> void:
 	var x := side * HALF_WIDTH
 	_wall(Vector3(x, (DOOR_TOP + CEILING_Y) / 2.0, 0), Vector3(0.08, CEILING_Y - DOOR_TOP, HALF_LENGTH * 2.0))
-	var edges: Array[float] = [-HALF_LENGTH]
-	for spot: float in FrontTrainModel.DOOR_SPOTS:
-		edges.append_array([spot - DOOR_HALF, spot + DOOR_HALF])
-	edges.append(HALF_LENGTH)
-	for i in range(0, edges.size(), 2):
-		_add_bay(x, side, edges[i], edges[i + 1])
+	for bay in _bays():
+		_add_bay(x, side, bay.x, bay.y)
 	# 車門周圍的橡膠邊和不鏽鋼門框。
-	for spot: float in FrontTrainModel.DOOR_SPOTS:
+	for spot in _look.door_spots:
 		for way: float in [-1.0, 1.0]:
 			_box(Vector3(x - side * 0.045, (FLOOR_Y + DOOR_TOP) / 2.0, spot + way * (DOOR_HALF + 0.015)), Vector3(0.012, DOOR_TOP - FLOOR_Y, 0.03), RUBBER, false, "matte")
 			_steel(Vector3(x - side * 0.043, (FLOOR_Y + DOOR_TOP) / 2.0, spot + way * (DOOR_HALF + 0.07)), Vector3(0.012, DOOR_TOP - FLOOR_Y, 0.08))
 		_steel(Vector3(x - side * 0.043, DOOR_TOP + 0.03, spot), Vector3(0.012, 0.06, DOOR_HALF * 2.0 + 0.22))
+
+
+## 車門之間的每一段牆，由前到後。
+func _bays() -> Array[Vector2]:
+	var bays: Array[Vector2] = []
+	var from := -HALF_LENGTH
+	for spot in _look.door_spots:
+		bays.append(Vector2(from, spot - DOOR_HALF))
+		from = spot + DOOR_HALF
+	bays.append(Vector2(from, HALF_LENGTH))
+	return bays
 
 
 func _add_bay(x: float, side: float, from: float, to: float) -> void:
@@ -147,14 +163,21 @@ func _add_bay(x: float, side: float, from: float, to: float) -> void:
 	var posts: Array[float] = [from + 0.17, to - 0.17]
 	for z in posts:
 		_wall(Vector3(x, center_y, z), Vector3(0.08, height, 0.34))
-	var panes: Array[Vector2] = [Vector2(from + 0.34, to - 0.34)]
-	if length > 4.0:
-		_wall(Vector3(x, center_y, middle), Vector3(0.08, height, 0.12))
-		panes = [Vector2(from + 0.34, middle - 0.06), Vector2(middle + 0.06, to - 0.34)]
-	for pane in panes:
-		_add_window(x, side, pane.x, pane.y)
-	# 長椅：一人一格，椅墊前緣是圓的，椅背略往後靠。
+	# 長的一段分成好幾扇窗，中間隔著窄窄的牆。
+	var count_of_panes := maxi(1, roundi((length - 0.68) / PANE_M))
+	var pitch := (length - 0.68 + 0.12) / count_of_panes
+	for i in count_of_panes:
+		var start := from + 0.34 + i * pitch
+		_add_window(x, side, start, start + pitch - 0.12)
+		if i > 0:
+			_wall(Vector3(x, center_y, start - 0.06), Vector3(0.08, height, 0.12))
 	var seat_length := length - 0.34
+	_add_rack(x, side, from, to, seat_length)
+	_add_adverts(x, side, middle, length)
+	if _look.has_seat_rows:
+		_add_seat_rows(side, from, to)
+		return
+	# 長椅：一人一格，椅墊前緣是圓的，椅背略往後靠。
 	var seats := floori(seat_length / SEAT_PITCH_M)
 	for i in seats:
 		_add_seat(x, side, from + 0.17 + (i + 0.5) * seat_length / seats, seat_length / seats)
@@ -165,8 +188,10 @@ func _add_bay(x: float, side: float, from: float, to: float) -> void:
 	var seat_x := x - side * (SEAT_DEPTH / 2.0 + 0.04)
 	for z: float in [from + 0.13, to - 0.13]:
 		_add_seat_end(x, side, z, seat_x)
-	_add_rack(x, side, from, to, seat_length)
-	# 行李架上方的廣告。
+
+
+## 行李架上方的廣告。
+func _add_adverts(x: float, side: float, middle: float, length: float) -> void:
 	var count := maxi(1, floori(length / 1.1))
 	for i in count:
 		var z := middle + (i - (count - 1) / 2.0) * 0.98
@@ -251,7 +276,7 @@ func _add_glass(x: float, side: float, from: float, to: float, low: float, high:
 
 
 ## 一個座位，中間微微凹下去，兩側是圓的。貼圖上半張是椅背，下半張是椅墊。
-func _add_seat(x: float, side: float, z: float, width: float) -> void:
+func _add_seat(x: float, side: float, z: float, width: float, place := Transform3D.IDENTITY) -> void:
 	var half := width / 2.0
 	var columns := [-1.0, -0.6, 0.6, 1.0] if _is_simple else [-1.0, -0.93, -0.7, 0.0, 0.7, 0.93, 1.0]
 	var grid := []
@@ -270,7 +295,35 @@ func _add_seat(x: float, side: float, z: float, width: float) -> void:
 			line_uv.append(Vector2(column * 0.5 + 0.5, SEAT_PICTURE[i]))
 		grid.append(line)
 		uvs.append(line_uv)
-	_batch.surface(Transform3D.IDENTITY, grid, uvs, _skin("in_seat.jpg", 0.0, 1.0))
+	_batch.surface(place, grid, uvs, _skin("in_seat.jpg", 0.0, 1.0), _look.seat_tint)
+
+
+## 一排一排面向行駛方向的座椅，左右各兩個位子，中間是走道。
+func _add_seat_rows(side: float, from: float, to: float) -> void:
+	for z in _row_spots(from, to):
+		for x: float in ROW_SEATS:
+			var place := Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(side * x, 0, z + 0.32))
+			_add_seat(0.0, -1.0, 0.0, ROW_SEAT_M, place)
+			# 椅背後面的殼和頭靠。
+			var shell := RoundMesh.new()
+			shell.stack(Transform3D(Basis(Vector3.RIGHT, -0.1), Vector3(side * x, SEAT_Y + 0.3, z + 0.31)), RoundMesh.rectangle(Vector2(ROW_SEAT_M - 0.02, 0.82), 0.09, _corner()), [Vector2(0, -0.06), Vector2(0, 0.03), Vector2(-0.02, 0.05)], [Color.WHITE])
+			_batch.rounded(Transform3D.IDENTITY, shell, _material(SEAT_BASE))
+			var rest := RoundMesh.new()
+			rest.stack(Transform3D(Basis(Vector3.RIGHT, -0.1) * Basis(Vector3.UP, PI), Vector3(side * x, SEAT_Y + 0.6, z + 0.25)), RoundMesh.rectangle(Vector2(ROW_SEAT_M - 0.08, 0.22), 0.06, _corner()), [Vector2(0, -0.04), Vector2(0, 0.02), Vector2(-0.02, 0.04)], [Color.WHITE])
+			_batch.rounded(Transform3D.IDENTITY, rest, _material(Color("ece6d8"), false, "matte"))
+		_box(Vector3(side * 0.84, (FLOOR_Y + SEAT_Y) / 2.0 - 0.05, z + 0.02), Vector3(0.8, SEAT_Y - FLOOR_Y - 0.12, 0.4), SEAT_BASE)
+		# 靠走道的扶手。
+		_box(Vector3(side * 0.345, SEAT_Y + 0.2, z + 0.06), Vector3(0.045, 0.05, 0.42), FRAME)
+		_box(Vector3(side * 0.345, SEAT_Y + 0.02, z + 0.2), Vector3(0.04, 0.34, 0.1), FRAME)
+
+
+## 這一段牆放得下幾排，每一排的位置。
+static func _row_spots(from: float, to: float) -> Array[float]:
+	var spots: Array[float] = []
+	var count := floori((to - from - 0.2) / ROW_PITCH_M)
+	for i in count:
+		spots.append((from + to) / 2.0 + (i - (count - 1) / 2.0) * ROW_PITCH_M)
+	return spots
 
 
 ## 貼在牆上的廣告，外面有細框。number 決定是哪一張。
@@ -316,13 +369,15 @@ func _add_ends() -> void:
 
 
 func _add_ceiling_fittings() -> void:
-	for side: float in [-1.0, 1.0]:
-		_batch.pipe(Transform3D.IDENTITY, [Vector3(side * STRAP_X, STRAP_Y, 0.3 - HALF_LENGTH), Vector3(side * STRAP_X, STRAP_Y, HALF_LENGTH - 0.3)], 0.019, Surfaces.inside(METAL, "steel", _self_light()), Color.WHITE, _sides())
-	# 吊著橫桿的支架，以及走道上方的吊掛廣告。
-	for i in 7:
+	if not _look.has_seat_rows:
 		for side: float in [-1.0, 1.0]:
-			_batch.tube(Transform3D(Basis.IDENTITY, Vector3(side * STRAP_X, (STRAP_Y + CEILING_Y) / 2.0, -9.0 + i * 3.0)), 0.013, CEILING_Y - STRAP_Y, Surfaces.inside(METAL, "steel", _self_light()), Color.WHITE, 6)
-			_batch.tube(Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(side * STRAP_X, STRAP_Y, -9.0 + i * 3.0)), 0.027, 0.05, Surfaces.inside(METAL, "metal", _self_light()), Color.WHITE, _sides())
+			_batch.pipe(Transform3D.IDENTITY, [Vector3(side * STRAP_X, STRAP_Y, 0.3 - HALF_LENGTH), Vector3(side * STRAP_X, STRAP_Y, HALF_LENGTH - 0.3)], 0.019, Surfaces.inside(METAL, "steel", _self_light()), Color.WHITE, _sides())
+		# 吊著橫桿的支架，兩端都接到天花板。
+		for i in 7:
+			for side: float in [-1.0, 1.0]:
+				_batch.tube(Transform3D(Basis.IDENTITY, Vector3(side * STRAP_X, (STRAP_Y + CEILING_Y) / 2.0, -9.0 + i * 3.0)), 0.013, CEILING_Y - STRAP_Y, Surfaces.inside(METAL, "steel", _self_light()), Color.WHITE, 6)
+				_batch.tube(Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(side * STRAP_X, STRAP_Y, -9.0 + i * 3.0)), 0.027, 0.05, Surfaces.inside(METAL, "metal", _self_light()), Color.WHITE, _sides())
+	# 走道上方的吊掛廣告。
 	for i in 6:
 		var z := -7.5 + i * 3.0
 		_box(Vector3(0, CEILING_Y - 0.03, z), Vector3(0.8, 0.02, 0.03), METAL, false, "metal")
@@ -372,7 +427,7 @@ func _add_straps() -> void:
 ## 左側的門會跟著開關門動作。
 func _add_doors() -> void:
 	for side: float in [-1.0, 1.0]:
-		for spot: float in FrontTrainModel.DOOR_SPOTS:
+		for spot in _look.door_spots:
 			for way: float in [-1.0, 1.0]:
 				var leaf := _make_leaf(side, way)
 				var closed_z := spot + way * DOOR_HALF / 2.0
@@ -420,14 +475,14 @@ func _add_signs(route: Route) -> void:
 	for station: Dictionary in route.stations:
 		names.append(station["name"])
 	for side: float in [-1.0, 1.0]:
-		for spot: float in FrontTrainModel.DOOR_SPOTS:
+		for spot in _look.door_spots:
 			var holder := Node3D.new()
 			holder.position = Vector3(side * (HALF_WIDTH - 0.06), 3.3, spot)
 			holder.rotation.y = -side * PI / 2.0
 			add_child(holder)
 			_add_board(holder, Vector3(-0.34, 0, 0), Vector2(0.62, 0.2), PAPER)
 			_add_board(holder, Vector3(0.34, 0, 0), Vector2(0.62, 0.2), SCREEN)
-			_add_text(holder, Vector3(-0.34, 0, 0.015), " ─ ".join(names), INK, 0.055)
+			_add_text(holder, Vector3(-0.34, 0, 0.015), " ─ ".join(names), INK, minf(0.055, 0.58 / (names.size() * 4 - 2)))
 			_screens.append(_add_text(holder, Vector3(0.34, 0, 0.015), "", SCREEN_TEXT, 0.075))
 	var car_number := Node3D.new()
 	car_number.position = Vector3(0, 3.25, -HALF_LENGTH + 0.05)
@@ -466,11 +521,17 @@ func _add_people() -> void:
 	var standing: Array[Transform3D] = []
 	for side: float in [-1.0, 1.0]:
 		var facing := Basis(Vector3.UP, -side * PI / 2.0)
-		for bay: Vector2 in [Vector2(-9.3, -6.9), Vector2(-5.1, -0.9), Vector2(0.9, 5.1), Vector2(6.9, 9.3)]:
+		for whole in _bays():
+			if _look.has_seat_rows:
+				for z in _row_spots(whole.x, whole.y):
+					for x: float in ROW_SEATS:
+						seated.append(Transform3D(Basis.IDENTITY, Vector3(side * x, SEAT_Y, z + 0.02)))
+				continue
+			var bay := whole + Vector2(0.3, -0.25)
 			var seats := floori((bay.y - bay.x) / SEAT_PITCH_M)
 			for i in seats:
 				seated.append(Transform3D(facing, Vector3(side * (HALF_WIDTH - 0.34), SEAT_Y, bay.x + (i + 0.5) * (bay.y - bay.x) / seats)))
-		for i in 7:
+		for i in 7 if not _look.has_seat_rows else 0:
 			standing.append(Transform3D(Basis(Vector3.UP, random.randf_range(-PI, PI)), Vector3(side * STANDING_X, FLOOR_Y, -8.0 + i * 2.6 + random.randf_range(-0.4, 0.4))))
 	_shuffle(seated, random)
 	_shuffle(standing, random)

@@ -96,14 +96,16 @@ func _prepare() -> void:
 	if RunConditions.is_cold:
 		session.go_cold()
 		_is_starting_up = true
+	var look := TrainLook.of(GameData.load_train())
 	await _world.build(session.route, session.signals.positions, RunConditions.lights_on(), func(part: float) -> void: await _advance(lerpf(0.05, 0.5, part)))
 	if session.front_train.is_present:
 		_front_model.build(roundi(session.front_train.length_m / FrontTrainModel.CAR_LENGTH_M), RunConditions.lights_on())
 	_oncoming_model.build(roundi(OncomingTrain.LENGTH_M / FrontTrainModel.CAR_LENGTH_M), RunConditions.lights_on(), FrontTrainModel.HEAD_LIGHT)
-	_own_model.build(FrontTrainModel.CARS, RunConditions.lights_on(), FrontTrainModel.TAIL_LIGHT, true)
+	_own_model.build(look.cars, RunConditions.lights_on(), FrontTrainModel.TAIL_LIGHT, true, look)
+	_rig.train_m = session.train.length_m
 	_own_model.set_layer(OWN_TRAIN_LAYER)
 	await _advance(0.55)
-	_crowd.build(_world.geometry, session.route, session.platform.waiting, RunConditions.period()["opposite"])
+	_crowd.build(_world.geometry, session.route, session.platform.waiting, RunConditions.period()["opposite"], look)
 	_weather = WeatherShift.new(RunConditions.weather)
 	_atmosphere.apply(%WorldEnvironment.environment, %Sun, _weather)
 	session.train.direction = TrainSim.NEUTRAL
@@ -137,7 +139,7 @@ func _prepare() -> void:
 		_cab.flip_room_light(false)
 	_show_power()
 	await _advance(0.75)
-	_saloon.build(session.route, _cab.windshield.rain)
+	_saloon.build(session.route, _cab.windshield.rain, look)
 	_show_layers(CameraRig.View.CAB)
 	session.score.deducted.connect(_hud.show_deduction)
 	session.finished.connect(_finish)
@@ -507,14 +509,15 @@ func _process(delta: float) -> void:
 	# 在兩次計算之間補上位移，畫面才會順。
 	var ahead := session.train.direction * session.train.speed_mps * Engine.get_physics_interpolation_fraction() / Engine.physics_ticks_per_second
 	var front := session.train.position_m + ahead
-	_camera.transform = _rig.transform_at(front, _world.geometry)
+	_camera.transform = _rig.transform_at(front, _world.geometry, session.route)
+	_atmosphere.shade(_world.tunnel_shade(_rig.eye_m))
 	_atmosphere.place_headlight(_world.geometry.at(front))
 	_cab.transform = _world.geometry.at(front)
 	_cab.update_from(session.train.notch, delta)
 	_cab.light_desk(_atmosphere.sky_light())
 	_cab.show_dashboard(_rig.view == CameraRig.View.CAB, _camera)
-	# 車頭進了車庫就淋不到雨。
-	var is_under_roof := Yard.is_under_roof(front, session.route.length_m)
+	# 車頭進了車庫或隧道就淋不到雨。
+	var is_under_roof := Yard.is_under_roof(front, session.route.length_m) or session.route.is_in_tunnel(front)
 	_cab.windshield.update_from(RunConditions.weather == "rain" and not is_under_roof, _atmosphere.sky_light(), delta, session.train.direction * session.train.speed_mps, RunConditions.weather in ["rain", "fog"])
 	_refresh_dashboard()
 	_guide()
@@ -526,7 +529,7 @@ func _process(delta: float) -> void:
 		_saloon.show_wet(_cab.windshield.wetness > 0.0)
 	var is_inside := _rig.view <= CameraRig.View.SALOON
 	var car := _saloon.transform.translated_local(Vector3(0, 0, -FrontTrainModel.CAR_LENGTH_M / 2.0)) if _saloon.visible else _cab.transform
-	_atmosphere.place_rain(_camera.position, car, session.train.direction * session.train.speed_mps, is_inside and is_under_roof)
+	_atmosphere.place_rain(_camera.position, car, session.train.direction * session.train.speed_mps, is_under_roof if is_inside else session.route.is_in_tunnel(_rig.eye_m))
 	_own_model.place(front, _world.geometry)
 	_own_model.set_doors(session.platform.opening)
 	_own_model.set_pantograph(session.power.pantograph)

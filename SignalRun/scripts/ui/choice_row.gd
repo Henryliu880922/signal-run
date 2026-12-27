@@ -4,11 +4,17 @@ extends BoxContainer
 
 signal chosen(key: String)
 
+const BUTTON := Vector2(118, 60)
+## 站很多時按鈕窄一點，起站和訖站才排得進同一行。
+const NARROW := 82.0
+const MANY := 5
+
 var _buttons := {}
 
 
 ## 可以重複呼叫，舊的按鈕會換掉。
-func setup(options: Dictionary, selected: String) -> void:
+func setup(options: Dictionary, selected: String, can_narrow := false) -> void:
+	var is_narrow := can_narrow and options.size() >= MANY
 	for old: Button in _buttons.values():
 		remove_child(old)
 		old.queue_free()
@@ -21,7 +27,7 @@ func setup(options: Dictionary, selected: String) -> void:
 		button.button_group = group
 		button.button_pressed = key == selected
 		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(118, 60)
+		button.custom_minimum_size = Vector2(NARROW, BUTTON.y) if is_narrow else BUTTON
 		button.theme_type_variation = &"ChoiceButton"
 		button.pressed.connect(chosen.emit.bind(key))
 		add_child(button)

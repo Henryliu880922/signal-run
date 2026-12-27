@@ -15,7 +15,8 @@ const LAMP_OFF := Color("33383f")
 const LAMP_INK := Color("8d98a4")
 const SCREEN_INK := Color("cfeaf5")
 const GREEN := Color("35d07f")
-const MAX_KMH := 120
+## 時速表的最大刻度，跑得比較快的列車用後面那一個。
+const MAX_KMH: Array[int] = [120, 140]
 ## 指針從左下轉到右下。
 const FROM_ANGLE := deg_to_rad(140.0)
 const TO_ANGLE := deg_to_rad(400.0)
@@ -49,6 +50,7 @@ var is_auto := false
 ## 斷路器沒開，螢幕和燈都不亮，只剩指針。
 var _is_dark := false
 
+var _max_kmh := MAX_KMH[0]
 var _kmh := 0.0
 var _limit := 0.0
 var _ceiling := INF
@@ -74,6 +76,7 @@ func update_from(session: DriveSession, delta: float) -> void:
 	_is_dark = not session.power.is_battery_on
 	_kmh = train.speed_mps / TrainSim.KMH
 	_notches = Vector2i(train.emergency_notch, train.power_notches)
+	_max_kmh = MAX_KMH[1 if train.max_speed_mps / TrainSim.KMH > MAX_KMH[0] else 0]
 	# ATS 自己緊急煞車時，儀表也亮緊急。
 	_notch = train.emergency_notch if train.is_emergency_braking() else train.notch
 	_direction_now = train.direction
@@ -176,7 +179,7 @@ static func lamp_areas() -> Array[Rect2]:
 
 ## 四支指針現在指著哪裡。rim 是錶框比底板高多少。
 func needles() -> Array[Dictionary]:
-	var all: Array[Dictionary] = [{"center": SPEED_CENTER, "radius": SPEED_RADIUS - 2.0, "rim": DashModel.SPEED_RIM_Z, "length": 72.0, "hub": 11.0, "angle": _angle(_kmh / MAX_KMH)}]
+	var all: Array[Dictionary] = [{"center": SPEED_CENTER, "radius": SPEED_RADIUS - 2.0, "rim": DashModel.SPEED_RIM_Z, "length": 72.0, "hub": 11.0, "angle": _angle(_kmh / _max_kmh)}]
 	var values: Array[float] = [_brake, inverse_lerp(AMPS.x, AMPS.y, _amps), inverse_lerp(VOLTS.x, VOLTS.y, _volts)]
 	for i in GAUGE_CENTERS.size():
 		all.append({"center": GAUGE_CENTERS[i], "radius": GAUGE_RADIUS - 1.0, "rim": DashModel.GAUGE_RIM_Z, "length": GAUGE_RADIUS - 14.0, "hub": 7.0, "angle": _angle(values[i])})
@@ -184,18 +187,18 @@ func needles() -> Array[Dictionary]:
 
 
 func _draw_speedometer() -> void:
-	var limit := _limit / MAX_KMH
+	var limit := minf(1.0, _limit / _max_kmh)
 	# 外圈色帶：超過現在限速的範圍是紅色。
 	draw_arc(SPEED_CENTER, SPEED_RADIUS - 5, _angle(limit), _angle(1.0), 40, LIMIT_COLOR, 5, true)
-	for kmh in range(0, MAX_KMH + 1, 5):
-		var ratio := kmh / float(MAX_KMH)
+	for kmh in range(0, _max_kmh + 1, 5):
+		var ratio := kmh / float(_max_kmh)
 		var is_major := kmh % 20 == 0
 		var is_ten := kmh % 10 == 0
 		_draw_tick(SPEED_CENTER, SPEED_RADIUS - 6, ratio, 15 if is_major else 10 if is_ten else 6, INK if is_ten else DIM, 3.0 if is_major else 1.5)
 		if is_major:
 			_draw_centered(SPEED_CENTER + _direction(ratio) * 57, str(kmh), 17, INK)
-	if _ceiling < MAX_KMH:
-		_draw_tick(SPEED_CENTER, SPEED_RADIUS, _ceiling / MAX_KMH, 20, ATS_COLOR, 6)
+	if _ceiling < _max_kmh:
+		_draw_tick(SPEED_CENTER, SPEED_RADIUS, _ceiling / _max_kmh, 20, ATS_COLOR, 6)
 	_draw_centered(SPEED_CENTER + Vector2(0, -24), "km/h", 13, DIM)
 	# 指針下方的數字時速。
 	var box := StyleBoxFlat.new()

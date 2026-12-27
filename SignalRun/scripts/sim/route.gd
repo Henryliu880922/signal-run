@@ -14,6 +14,11 @@ var starting_signals: Array
 var crossings: Array
 ## 供電的變電所位置。
 var substations: Array
+## 沿線的樣子：suburb 是市郊，city 整路都是房子，coast 有山有海，沒有平交道和旁邊的馬路。
+var scenery: String
+## 隧道和看得到海的路段。海的 side 是 -1（左）或 1（右）。
+var tunnels: Array
+var seas: Array
 ## 這一局的起站和訖站編號。
 var first_station: int
 var last_station: int
@@ -28,6 +33,9 @@ func _init(config: Dictionary) -> void:
 	starting_signals = config["starting_signals_m"]
 	crossings = config["crossings_m"]
 	substations = config["substations_m"]
+	scenery = config.get("scenery", "suburb")
+	tunnels = config.get("tunnels", [])
+	seas = config.get("sea", [])
 	first_station = config.get("first", 0)
 	last_station = config.get("last", stations.size() - 1)
 
@@ -37,6 +45,18 @@ func gradient_at(position_m: float) -> float:
 		if position_m >= section["from_m"] and position_m < section["to_m"]:
 			return section["permille"]
 	return 0.0
+
+
+## 離隧道口多深，在外面時是負的。沒有隧道時是 -INF。
+func tunnel_depth(distance: float) -> float:
+	var depth := -INF
+	for tunnel: Dictionary in tunnels:
+		depth = maxf(depth, minf(distance - tunnel["from_m"], tunnel["to_m"] - distance))
+	return depth
+
+
+func is_in_tunnel(distance: float) -> bool:
+	return tunnel_depth(distance) > 0.0
 
 
 ## 車尾離開限速區間後，限速才解除。

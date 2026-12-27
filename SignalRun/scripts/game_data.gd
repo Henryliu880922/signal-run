@@ -11,9 +11,12 @@ static func load_route() -> Dictionary:
 	return Packs.read(Packs.ROUTES, RunConditions.route)
 
 
-## 依玩家選的起站和訖站準備好的路線。
+## 依玩家選的起站、訖站和車種準備好的路線。
 static func load_run_route() -> Dictionary:
-	return RoutePlan.route_for(load_route(), RunConditions.from_station, RunConditions.to_station)
+	var route := RoutePlan.route_for(load_route(), RunConditions.from_station, RunConditions.to_station)
+	if RunConditions.train == Packs.DEFAULT_TRAIN:
+		return route
+	return Timetable.fit(route, load_train(), Packs.read(Packs.TRAINS, Packs.DEFAULT_TRAIN))
 
 
 ## 每一種車在每一段路線各有自己的最佳紀錄。內建的車種沿用原本的名稱。

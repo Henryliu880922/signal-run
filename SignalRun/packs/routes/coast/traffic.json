@@ -1,0 +1,18 @@
+{
+  "clear": {
+    "name": "暢通",
+    "random_signals": true
+  },
+  "delayed": {
+    "name": "前車延誤",
+    "front_train": {
+      "length_m": 80,
+      "start_m": 4550,
+      "moves": [
+        { "from_s": 235, "to_s": 325, "from_m": 4550, "to_m": 5507 },
+        { "from_s": 340, "to_s": 410, "from_m": 5507, "to_m": 6800 }
+      ]
+    },
+    "arrive_s": [0, 165, 445]
+  }
+}

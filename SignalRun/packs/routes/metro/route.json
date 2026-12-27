@@ -1,0 +1,33 @@
+{
+  "name": "都會線",
+  "length_m": 4600,
+  "speed_limit_kmh": 90,
+  "scenery": "city",
+  "stations": [
+    { "name": "栄町", "kana": "さかえまち", "roman": "Sakaemachi", "voice": "sakaemachi", "position_m": 0, "arrive_s": 0, "depart_s": 0 },
+    { "name": "中島", "kana": "なかじま", "roman": "Nakajima", "voice": "nakajima", "position_m": 1100, "arrive_s": 95, "depart_s": 125 },
+    { "name": "本町", "kana": "ほんまち", "roman": "Hommachi", "voice": "hommachi", "position_m": 2300, "arrive_s": 220, "depart_s": 250 },
+    { "name": "大橋", "kana": "おおはし", "roman": "Ohashi", "voice": "ohashi", "position_m": 3350, "arrive_s": 345, "depart_s": 375 },
+    { "name": "松原", "kana": "まつばら", "roman": "Matsubara", "voice": "matsubara", "position_m": 4600, "arrive_s": 480, "depart_s": 480 }
+  ],
+  "signals_m": [60, 520, 990, 1160, 1680, 2190, 2360, 2800, 3240, 3410, 3770, 4130, 4490],
+  "starting_signals_m": [60, 1160, 2360, 3410],
+  "speed_limits": [
+    { "from_m": 420, "to_m": 720, "limit_kmh": 65, "reason": "彎道", "turn": -1 },
+    { "from_m": 2620, "to_m": 2940, "limit_kmh": 65, "reason": "彎道", "turn": 1 },
+    { "from_m": 3760, "to_m": 4080, "limit_kmh": 70, "reason": "彎道", "turn": -1 }
+  ],
+  "gradients": [
+    { "from_m": 1300, "to_m": 1550, "permille": 20 },
+    { "from_m": 1850, "to_m": 2100, "permille": -20 },
+    { "from_m": 4160, "to_m": 4360, "permille": -15 }
+  ],
+  "crossings_m": [830, 1700, 3620],
+  "substations_m": [300, 1950, 3170, 4440],
+  "back": {
+    "arrive_s": [0, 105, 230, 355, 485],
+    "depart_s": [0, 135, 260, 385, 485],
+    "signals_m": [60, 420, 780, 1140, 1310, 1750, 2190, 2360, 2880, 3390, 3560, 4020, 4490],
+    "starting_signals_m": [60, 1310, 2360, 3560]
+  }
+}

@@ -64,7 +64,9 @@ static func _reversed(config: Dictionary) -> Dictionary:
 		stations[i]["depart_s"] = back["depart_s"][i]
 	route["signals_m"] = back["signals_m"]
 	route["starting_signals_m"] = back["starting_signals_m"]
-	for key: String in ["speed_limits", "gradients"]:
+	for key: String in ["speed_limits", "gradients", "tunnels", "sea"]:
+		if not route.has(key):
+			continue
 		for section: Dictionary in route[key]:
 			var start: float = section["from_m"]
 			section["from_m"] = length - section["to_m"]
@@ -73,6 +75,8 @@ static func _reversed(config: Dictionary) -> Dictionary:
 				section["permille"] = -section["permille"]
 			if section.has("turn"):
 				section["turn"] = -section["turn"]
+			if section.has("side"):
+				section["side"] = -section["side"]
 		(route[key] as Array).reverse()
 	for key: String in ["crossings_m", "substations_m"]:
 		route[key] = (route[key] as Array).map(func(m: float) -> float: return length - m)

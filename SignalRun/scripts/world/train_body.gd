@@ -5,7 +5,6 @@ extends RefCounted
 
 const PLAIN := Color("ffffff")
 const UNDER := Color("3a4046")
-const ROOF := Color("a3a9ac")
 const METAL := Color("6d767e")
 const STEEL := Color("c9cfd2")
 const TRIM := Color("4b5257")
@@ -23,22 +22,9 @@ const ROOF_FROM := 5
 const PICTURE_BOTTOM := 0.9
 const PICTURE_HEIGHT := 2.9
 const HALF_BODY_M := FrontTrainModel.CAR_LENGTH_M / 2.0 - 0.3
-## 車頭從這裡開始往前收圓。
-const NOSE_FROM_M := 9.2
-## 越大，車頭的轉角越方。
-const NOSE_CORNER := 3.0
-## 車頭最前面的位置，由下往上：[高度, 離車廂中心多遠]。擋風玻璃略往後仰。
-const NOSE_LINE: Array[Vector2] = [
-	Vector2(0.4, 9.8), Vector2(0.92, 9.95), Vector2(1.5, 10.0), Vector2(1.85, 9.97), Vector2(3.1, 9.74),
-	Vector2(3.45, 9.62), Vector2(3.62, 9.46), Vector2(3.76, NOSE_FROM_M + 0.02),
-]
 const NOSE_ROWS: Array[float] = [0.92, 1.05, 1.5, 1.9, 2.3, 2.7, 3.08, 3.26, 3.43, 3.56, 3.66, 3.73, 3.755]
 const SKIRT_ROWS: Array[float] = [0.4, 0.6, 0.8, 0.92]
 
-## 側面的車窗，沿車身方向的範圍（左側，右側對稱）。
-const WINDOWS: Array[Vector2] = [
-	Vector2(-9.2, -7.0), Vector2(-5.0, -3.05), Vector2(-2.95, -1.0), Vector2(1.0, 2.95), Vector2(3.05, 5.0), Vector2(7.0, 9.2),
-]
 const WINDOW_LOW := 1.95
 const WINDOW_HIGH := 2.95
 const DOOR_LOW := 0.98
@@ -47,19 +33,21 @@ const DOOR_HIGH := 3.26
 const DOOR_PANE := Rect2(-0.205, 1.92, 0.41, 1.03)
 
 var _batch: MeshBatch
+var _look: TrainLook
 var _is_lit: bool
 var _is_simple := Quality.is_simple()
 
 
-func _init(batch: MeshBatch, is_lit: bool) -> void:
+func _init(batch: MeshBatch, is_lit: bool, look: TrainLook) -> void:
+	_look = look
 	_batch = batch
 	_is_lit = is_lit
 
 
 ## 兩側和車頂。車頭那一端要留位置給弧形的車頭。
 func add_shell(front_is_cab: bool, back_is_cab: bool) -> void:
-	var from := -NOSE_FROM_M if front_is_cab else -HALF_BODY_M
-	var to := NOSE_FROM_M if back_is_cab else HALF_BODY_M
+	var from := -_look.nose_from if front_is_cab else -HALF_BODY_M
+	var to := _look.nose_from if back_is_cab else HALF_BODY_M
 	for side: float in [-1.0, 1.0]:
 		var left := from if side < 0.0 else to
 		var right := to if side < 0.0 else from
@@ -69,9 +57,9 @@ func add_shell(front_is_cab: bool, back_is_cab: bool) -> void:
 			grid.append([Vector3(side * spot.x, spot.y, left), Vector3(side * spot.x, spot.y, right)])
 			uvs.append([side_uv(side, left, spot.y), side_uv(side, right, spot.y)])
 		_batch.surface(Transform3D.IDENTITY, grid, uvs, _skin(), PLAIN, 0, ROOF_FROM)
-		_batch.surface(Transform3D.IDENTITY, grid, _in_metres(grid), Surfaces.coat("paint"), ROOF, ROOF_FROM)
+		_batch.surface(Transform3D.IDENTITY, grid, _in_metres(grid), Surfaces.coat("paint"), _look.roof, ROOF_FROM)
 		# 車頂邊緣的雨水溝。
-		_batch.box(_at(side * 1.225, 3.575, (from + to) / 2.0), Vector3(0.05, 0.035, to - from), Surfaces.coat("paint"), ROOF.darkened(0.25))
+		_batch.box(_at(side * 1.225, 3.575, (from + to) / 2.0), Vector3(0.05, 0.035, to - from), Surfaces.coat("paint"), _look.roof.darkened(0.25))
 
 
 ## 中間的車廂端面和連接走道的伸縮篷。
@@ -96,23 +84,26 @@ func add_gangway(way: float) -> void:
 ## 弧形的車頭。light 是這一端亮的燈：白色是頭燈，紅色是尾燈。
 func add_nose(way: float, light: Color) -> void:
 	var face := Transform3D(Basis(Vector3.UP, 0.0 if way > 0.0 else PI), Vector3.ZERO)
-	var picture := Surfaces.picture("train_front", 0.25, 0.15, _is_lit)
+	var picture := Surfaces.picture(_look.front_picture, 0.25, 0.15, _is_lit)
 	_add_curve(face, NOSE_ROWS, picture, PLAIN, 0, 9)
-	_add_curve(face, NOSE_ROWS, Surfaces.coat("paint"), ROOF, 9)
+	_add_curve(face, NOSE_ROWS, Surfaces.coat("paint"), _look.roof, 9)
 	_add_curve(face, SKIRT_ROWS, Surfaces.coat("paint"), UNDER)
-	# 三片擋風玻璃，微微浮在車身上，會反光。
-	for pane: Vector2 in [Vector2(-1.16, -0.37), Vector2(-0.29, 0.29), Vector2(0.37, 1.16)]:
-		_add_pane(face, Rect2(pane.x, 1.97, pane.y - pane.x, 1.08))
-		_add_ring(face, Rect2(pane.x, 1.96, pane.y - pane.x, 1.1), 0.05, 0.022, 0.014, RUBBER, "matte")
-	_add_ring(face, Rect2(-1.24, 1.86, 2.48, 1.64), 0.17, 0.03, 0.02, TRIM, "metal")
+	# 擋風玻璃微微浮在車身上，會反光。
+	for pane in _look.panes:
+		_add_pane(face, pane)
+		_add_ring(face, pane.grow_individual(0, 0.01, 0, 0.01), 0.05, 0.022, 0.014, RUBBER, "matte")
+	if _look.mask.has_area():
+		_add_ring(face, _look.mask, 0.17, 0.03, 0.02, TRIM, "metal")
 	for side: float in [-1.0, 1.0]:
 		_add_lights(face, side, light)
 	_add_wipers(face)
-	_add_face_details(face)
+	if _look.has_end_door:
+		_add_face_details(face)
+	_add_plough(face)
 
 
 ## 平面座標上的一點，在車頭弧面上的位置。Z 軸朝外。
-static func on_nose(spot: Vector2) -> Transform3D:
+func on_nose(spot: Vector2) -> Transform3D:
 	var here := _nose_point(spot.x, spot.y)
 	var across := _nose_point(spot.x + 0.01, spot.y) - _nose_point(spot.x - 0.01, spot.y)
 	var up := _nose_point(spot.x, spot.y + 0.01) - _nose_point(spot.x, spot.y - 0.01)
@@ -121,15 +112,15 @@ static func on_nose(spot: Vector2) -> Transform3D:
 	return Transform3D(Basis(right, out.cross(right), out), here)
 
 
-static func _nose_point(x: float, y: float) -> Vector3:
+func _nose_point(x: float, y: float) -> Vector3:
 	var width := _look_up(OUTLINE, y, true)
-	var front := _look_up(NOSE_LINE, y, false)
+	var front := _look_up(_look.nose_line, y, false)
 	var part := clampf(absf(x) / maxf(width, 0.01), 0.0, 1.0)
-	return Vector3(x, y, NOSE_FROM_M + (front - NOSE_FROM_M) * pow(1.0 - pow(part, NOSE_CORNER), 1.0 / NOSE_CORNER))
+	return Vector3(x, y, _look.nose_from + (front - _look.nose_from) * pow(1.0 - pow(part, _look.nose_corner), 1.0 / _look.nose_corner))
 
 
 ## 依高度查表，點和點之間接起來。車身剖面的高度寫在 y，車頭的寫在 x。
-static func _look_up(line: Array[Vector2], height: float, is_outline: bool) -> float:
+func _look_up(line: Array[Vector2], height: float, is_outline: bool) -> float:
 	for i in line.size():
 		var here := line[i] if is_outline else Vector2(line[i].y, line[i].x)
 		if height <= here.y:
@@ -137,7 +128,7 @@ static func _look_up(line: Array[Vector2], height: float, is_outline: bool) -> f
 				return here.x
 			var before := line[i - 1] if is_outline else Vector2(line[i - 1].y, line[i - 1].x)
 			return lerpf(before.x, here.x, (height - before.y) / (here.y - before.y))
-	return 0.0 if is_outline else NOSE_FROM_M
+	return 0.0 if is_outline else _look.nose_from
 
 
 func _add_curve(face: Transform3D, rows: Array[float], material: Material, color: Color, from := 0, to := -1) -> void:
@@ -150,7 +141,7 @@ func _add_curve(face: Transform3D, rows: Array[float], material: Material, color
 		var line_uv := []
 		for c in columns + 1:
 			var turn := sin(PI * (float(c) / columns - 0.5))
-			var x := signf(turn) * pow(absf(turn), 2.0 / NOSE_CORNER) * width
+			var x := signf(turn) * pow(absf(turn), 2.0 / _look.nose_corner) * width
 			line.append(_nose_point(x, y))
 			line_uv.append(front_uv(Vector3(x, y, 0)))
 		grid.append(line)
@@ -171,7 +162,7 @@ func _add_pane(face: Transform3D, area: Rect2) -> void:
 			line_uv.append(front_uv(Vector3(spot.x, spot.y, 0)))
 		grid.append(line)
 		uvs.append(line_uv)
-	_batch.surface(face, grid, uvs, _glass("train_front"), PLAIN)
+	_batch.surface(face, grid, uvs, _glass(_look.front_picture), PLAIN)
 
 
 ## 貼著弧面的圓角框。
@@ -183,20 +174,20 @@ func _add_ring(face: Transform3D, area: Rect2, corner: float, width: float, heig
 	_batch.rounded(face, ring, Surfaces.coat(coat))
 
 
-## 一邊的車燈：黑色燈座、兩顆頭燈和一顆紅色尾燈。
+## 一邊的車燈：黑色燈座、頭燈和紅色尾燈。
 func _add_lights(face: Transform3D, side: float, light: Color) -> void:
 	var is_head := light == FrontTrainModel.HEAD_LIGHT
 	var housing := RoundMesh.new()
-	housing.stack(_flat(Vector2(side * 0.93, 1.72)), RoundMesh.divide(RoundMesh.rectangle(Vector2(0.62, 0.17), 0.08, _corner() + 1), 0.2),
+	housing.stack(_flat(_look.lamp_base.get_center() * Vector2(side, 1)), RoundMesh.divide(RoundMesh.rectangle(_look.lamp_base.size, _look.lamp_base.size.y * 0.47, _corner() + 1), 0.2),
 			[Vector2(0.012, 0.0), Vector2(0.004, 0.028), Vector2(-0.012, 0.028), Vector2(-0.018, 0.012)], [STEEL, STEEL, RUBBER])
 	housing.bend(on_nose)
 	_batch.rounded(face, housing, Surfaces.coat("gloss"))
-	for part: Array in [[0.99, 0.058, true], [1.13, 0.058, true], [0.76, 0.05, false]]:
-		var is_on: bool = part[2] == is_head
-		var color := light if is_on else (LAMP_OFF if part[2] else RED_OFF)
-		var place := face * on_nose(Vector2(side * part[0], 1.72))
+	for part in _look.lamps:
+		var is_on: bool = part[3] == is_head
+		var color := light if is_on else (LAMP_OFF if part[3] else RED_OFF)
+		var place := face * on_nose(Vector2(side * part[0], part[1]))
 		var sides := 10 if _is_simple else 18
-		var radius: float = part[1]
+		var radius: float = part[2]
 		var rim := RoundMesh.new()
 		rim.stack(Transform3D.IDENTITY, RoundMesh.circle(sides), [Vector2(radius + 0.01, 0.01), Vector2(radius + 0.006, 0.034), Vector2(radius - 0.004, 0.034), Vector2(radius - 0.006, 0.02)], [STEEL], false)
 		_batch.rounded(place, rim, Surfaces.coat("steel"))
@@ -221,7 +212,7 @@ func _add_wipers(face: Transform3D) -> void:
 		_batch.rounded(face * on_nose(line[0]), hub, Surfaces.coat("matte"))
 
 
-## 逃生門的縫、扶手、連結器、排障器和車頂的天線。
+## 逃生門的縫、扶手和連結器。
 func _add_face_details(face: Transform3D) -> void:
 	var steel := Surfaces.coat("steel")
 	for side: float in [-1.0, 1.0]:
@@ -242,15 +233,22 @@ func _add_face_details(face: Transform3D) -> void:
 	shank.stack(Transform3D(Basis.IDENTITY, Vector3(0, 0.76, 9.7)), RoundMesh.rectangle(Vector2(0.2, 0.18), 0.03, 1), [Vector2(0, 0), Vector2(0, 0.38), Vector2(0.07, 0.42), Vector2(0.07, 0.58), Vector2(0.05, 0.6)], [METAL])
 	shank.stack(Transform3D(Basis.IDENTITY, Vector3(-0.05, 0.76, 10.3)), RoundMesh.circle(10), [Vector2(0.06, 0), Vector2(0.03, 0.07)], [METAL.darkened(0.3)])
 	_batch.rounded(face, shank, Surfaces.coat("metal"))
+
+
+## 排障器和車頂的天線。
+func _add_plough(face: Transform3D) -> void:
 	var plough := RoundMesh.new()
 	plough.stack(Transform3D(Basis(Vector3.RIGHT, 0.12), Vector3(0, 0.36, 9.72)), RoundMesh.rectangle(Vector2(2.1, 0.22), 0.05, 1), [Vector2(0, 0), Vector2(0, 0.05), Vector2(-0.01, 0.06)], [Color("8d9599")])
 	_batch.rounded(face, plough, Surfaces.coat("paint"))
-	_batch.block(face.translated_local(Vector3(0.45, 3.86, 8.6)), Vector3(0.05, 0.24, 0.26), Vector2(0.02, 0.1), Surfaces.coat("paint"), RUBBER)
+	_batch.block(face.translated_local(Vector3(0.45, 3.86, _look.nose_from - 0.6)), Vector3(0.05, 0.24, 0.26), Vector2(0.02, 0.1), Surfaces.coat("paint"), RUBBER)
 
 
 ## 側面的窗框和玻璃。side 是 -1（左）或 1（右）。
-func add_windows(side: float) -> void:
-	for window in WINDOWS:
+func add_windows(side: float, front_is_cab: bool, back_is_cab: bool) -> void:
+	var ends := Vector2(-_look.nose_from if front_is_cab else -INF, _look.nose_from if back_is_cab else INF)
+	for spot in _look.windows_between(ends.x, ends.y):
+		# 從外面看，左側的右邊是車尾，右側相反。
+		var window := spot if side < 0.0 else Vector2(-spot.y, -spot.x)
 		var area := Rect2(window.x, WINDOW_LOW, window.y - window.x, WINDOW_HIGH - WINDOW_LOW)
 		_add_side_glass(_on_side(side, 1.404), side, area, 0.0)
 		_add_side_ring(_on_side(side, 1.4), area, 0.07, 0.035, 0.016, TRIM, "metal")
@@ -314,7 +312,7 @@ func add_roof_fittings(has_pantograph: bool) -> void:
 func _add_side_glass(wall: Transform3D, side: float, area: Rect2, center: float) -> void:
 	var end := area.end
 	var corners := [Vector3(area.position.x, area.position.y, 0), Vector3(end.x, area.position.y, 0), Vector3(end.x, end.y, 0), Vector3(area.position.x, end.y, 0)]
-	_batch.trapezoid(wall, corners, _glass("train_side"), PLAIN, corners.map(func(spot: Vector3) -> Vector2: return side_uv(side, center - side * spot.x, spot.y)))
+	_batch.trapezoid(wall, corners, _glass(_look.side_picture), PLAIN, corners.map(func(spot: Vector3) -> Vector2: return side_uv(side, center - side * spot.x, spot.y)))
 
 
 func _add_side_ring(wall: Transform3D, area: Rect2, corner: float, width: float, height: float, color: Color, coat: String) -> void:
@@ -346,7 +344,7 @@ static func _in_metres(grid: Array) -> Array:
 
 
 func _skin() -> Material:
-	return Surfaces.picture("train_side", 0.32, 0.15, _is_lit)
+	return Surfaces.picture(_look.side_picture, 0.32, 0.15, _is_lit)
 
 
 func _glass(picture: String) -> Material:

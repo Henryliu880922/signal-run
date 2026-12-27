@@ -667,18 +667,19 @@ func _test_holds() -> void:
 
 func _test_camera() -> void:
 	var rig := CameraRig.new()
-	var geometry := TrackGeometry.new(Route.new(GameData.load_route()))
-	var eye := rig.transform_at(500.0, geometry).origin
+	var line := Route.new(GameData.load_route())
+	var geometry := TrackGeometry.new(line)
+	var eye := rig.transform_at(500.0, geometry, line).origin
 	_check(eye.distance_to(geometry.at(500.0) * CameraRig.EYE) < 0.01, "駕駛室視角在駕駛座")
 	rig.next_view()
-	var inside := CameraRig.saloon_at(500.0, geometry).affine_inverse() * rig.transform_at(500.0, geometry).origin
+	var inside := CameraRig.saloon_at(500.0, geometry).affine_inverse() * rig.transform_at(500.0, geometry, line).origin
 	_check(absf(inside.x) < Saloon.HALF_WIDTH and inside.y > Saloon.FLOOR_Y and inside.y < Saloon.CEILING_Y, "車廂內視角在車廂裡面")
 	rig._zoom(0.0001)
 	_check(absf(rig._walk_z) <= CameraRig.SALOON_WALK_M, "在車廂裡走動不會穿過兩端的牆")
 	rig.next_view()
 	rig._pitch = CameraRig.MAX_PITCH
 	rig._distance = CameraRig.MAX_DISTANCE
-	_check(rig.transform_at(500.0, geometry).origin.y > 0.5, "車外視角不會鑽進地面")
+	_check(rig.transform_at(500.0, geometry, line).origin.y > 0.5, "車外視角不會鑽進地面")
 	rig._zoom(0.0001)
 	_check(rig._distance == CameraRig.MIN_DISTANCE, "拉近有下限")
 	rig.next_view()
@@ -1129,9 +1130,10 @@ func _test_faces() -> void:
 
 
 func _test_train_body() -> void:
-	var nose := TrainBody.on_nose(Vector2(0.0, 1.5)).origin
-	var corner := TrainBody.on_nose(Vector2(1.39, 1.5)).origin
-	_check(nose.z <= FrontTrainModel.CAR_LENGTH_M / 2.0 and corner.z < nose.z - 0.3 and corner.z >= TrainBody.NOSE_FROM_M, "車頭是有弧度的，而且不超出車長")
+	var body := TrainBody.new(MeshBatch.new(), false, TrainLook.new())
+	var nose := body.on_nose(Vector2(0.0, 1.5)).origin
+	var corner := body.on_nose(Vector2(1.39, 1.5)).origin
+	_check(nose.z <= FrontTrainModel.CAR_LENGTH_M / 2.0 and corner.z < nose.z - 0.3 and corner.z >= TrainLook.new().nose_from, "車頭是有弧度的，而且不超出車長")
 	var kept := Quality.choice
 	var faces: Array[int] = []
 	for quality: String in ["smooth", "fine"]:

@@ -178,3 +178,7 @@ save("compressor_loop", beat * (tones(2, [(49, .8, 0), (98, 1, .6), (147, .55, 1
 tone = tones(.16, [(620, 1, 0), (1240, .5, .4), (1860, .28, 1), (2480, .12, 2)]) * envelope(.16, .006, .5, .02)
 gap = np.zeros(int(.1 * RATE))
 save("fault", np.concatenate([tone, gap, tone, gap, tone]), .5)
+# 隧道裡的回音：低沉的轟隆聲，偶爾忽大忽小。
+rng = np.random.default_rng(21)
+save("tunnel_loop", noise(4, [(40, -8), (90, 0), (220, -3), (600, -10), (1500, -20), (4000, -34), (16000, -60)]) *
+     (1 + .18 * np.sin(2 * np.pi * np.arange(4 * RATE) / RATE) + .1 * np.sin(2 * np.pi * 3 * np.arange(4 * RATE) / RATE)), .7)

@@ -1,6 +1,6 @@
 class_name TrackWorld
 extends Node3D
-## 用程式搭出試玩路線的 3D 場景：地面、軌道、車站、電車線、房子和樹。
+## 用程式搭出路線的 3D 場景：地面、軌道、車站、電車線、房子和樹。
 
 const CHUNK_M := 200.0
 const RAIL_TOP := 0.35
@@ -39,6 +39,8 @@ const BAY_M := 3.0
 const STOREY_M := 3.0
 const PICTURE_CELLS := 4.0
 const GROUND_Y := -0.6
+## 都會路線整路都有這麼多房子。
+const CITY_TOWN := 0.93
 ## 左邊的房子要退到馬路後面。
 const HOUSE_BACK_M := 17.5
 
@@ -49,12 +51,19 @@ var _signal_posts: Array[SignalPost] = []
 var _batch := MeshBatch.new(true)
 var _crossing_models: Array[CrossingModel] = []
 var _side_road := SideRoad.new()
+var _route: Route
+## 有山有海的路線才有。
+var _landscape: Landscape
 
 
 ## on_part 在每做完一部分時呼叫，參數是 0 到 1，讓讀條前進。
 func build(route: Route, signal_positions: Array[float], lights_on: bool, on_part: Callable) -> void:
 	_lights_on = lights_on
 	geometry = TrackGeometry.new(route)
+	_route = route
+	if Landscape.is_needed(route):
+		_landscape = Landscape.new(self, route)
+		_landscape.add_tunnels(_batch)
 	_add_ground()
 	for x: float in [0.0, OPPOSITE_X]:
 		add_track(_track_from(), _track_to(route), func(_distance: float) -> float: return x)
@@ -69,8 +78,9 @@ func build(route: Route, signal_positions: Array[float], lights_on: bool, on_par
 		_add_substation(place)
 	for station: Dictionary in route.stations:
 		_add_station(station)
-	add_child(_side_road)
-	_side_road.build(self, route, lights_on)
+	if _has_side_road():
+		add_child(_side_road)
+		_side_road.build(self, route, lights_on)
 	await on_part.call(0.65)
 	_add_crossings(route)
 	for section: Dictionary in route.speed_limits:
@@ -97,9 +107,31 @@ func show_signals(signals: SignalSystem, viewer_m: float) -> void:
 
 
 func show_crossings(crossings: Array[Crossing], viewer_m: float, delta: float) -> void:
-	_side_road.show_traffic(viewer_m, delta)
+	if _has_side_road():
+		_side_road.show_traffic(viewer_m, delta)
 	for i in _crossing_models.size():
 		_crossing_models[i].show_state(crossings[i], viewer_m, delta)
+
+
+## 玩家的眼睛在隧道裡多深，0 在外面，1 完全在裡面。
+func tunnel_shade(viewer_m: float) -> float:
+	var shade := smoothstep(0.0, Landscape.SHADE_M, _route.tunnel_depth(viewer_m))
+	if _landscape != null:
+		_landscape.show_shade(shade)
+	return shade
+
+
+func _has_side_road() -> bool:
+	return _landscape == null
+
+
+## 樹和草的位置跟著地形高低。
+func _rise(distance: float, x: float) -> float:
+	return 0.0 if _landscape == null else _landscape.rise_at(distance, x)
+
+
+func _is_dry(distance: float, x: float) -> bool:
+	return _landscape == null or _landscape.is_dry(distance, x)
 
 
 func _add_crossings(route: Route) -> void:
@@ -148,6 +180,9 @@ func _add_ground() -> void:
 		material.set_shader_parameter(name, Surfaces.texture(name + ".jpg"))
 	material.set_shader_parameter("ballast_bumps", Surfaces.texture("ballast_n.jpg"))
 	material.set_shader_parameter("bumps", 1.0 if Quality.has_bumps() else 0.0)
+	if _landscape != null:
+		_landscape.add_ground(material)
+		return
 	var right := OPPOSITE_X
 	_add_ribbons([[
 		Vector2(-300, -1.6), Vector2(-90, GROUND_Y), Vector2(-14, GROUND_Y), Vector2(-6, -0.5), Vector2(-2.6, 0.02),
@@ -306,6 +341,10 @@ func _add_poles(route: Route) -> void:
 	# 車庫裡的電車線吊在屋架上，不用電線杆。
 	var distance := -Yard.SHED_M + 10.0
 	while distance < route.length_m + Yard.SHED_M - 4.0:
+		# 隧道裡的電車線吊在頂上。
+		if route.is_in_tunnel(distance):
+			distance += 45.0
+			continue
 		var frame := geometry.at(distance)
 		var x := MAST_X
 		for station: Dictionary in route.stations:
@@ -347,24 +386,25 @@ func _add_scenery(route: Route) -> void:
 		for side: float in [-1.0, 1.0]:
 			if _is_reserved(route, distance):
 				continue
-			var frame := geometry.at(distance + random.randf_range(-4.0, 4.0))
+			var here := distance + random.randf_range(-4.0, 4.0)
+			var frame := geometry.at(here)
 			var town := town_density(route, distance)
 			var clear := 9.0 if _is_in_yard(route, distance) else 0.0
 			if random.randf() < town:
 				if buildings == null:
 					_add_building(frame, side, town, random)
 				if random.randf() < 0.5 and clear == 0.0:
-					trees[random.randi_range(0, 1)].append(_tree_place(frame, side, random.randf_range(13, 17), random))
+					_plant(trees[random.randi_range(0, 1)], here, side, random.randf_range(13, 17), random)
 			else:
 				for i in random.randi_range(2, 4):
 					var kind := random.randi_range(0, 3)
 					var away := random.randf_range(14 + clear, 70)
-					if side < 0.0 and _is_on_side_road(away, random):
+					if side < 0.0 and _has_side_road() and _is_on_side_road(away, random):
 						continue
 					var spot := distance + random.randf_range(-8, 8)
 					if buildings != null and buildings.is_taken(side, spot, away + (OPPOSITE_X if side > 0.0 else 0.0)):
 						continue
-					trees[kind].append(_tree_place(geometry.at(spot), side, away, random))
+					_plant(trees[kind], spot, side, away, random)
 		distance += 14.0
 	for kind in trees.size():
 		var typed: Array[Transform3D] = []
@@ -380,11 +420,13 @@ func _is_on_side_road(away: float, random: RandomNumberGenerator) -> bool:
 	return absf(from_center) < 6.5 or (from_center < 0.0 and random.randf() < 0.75)
 
 
-## 右側還有對向軌道，要多退後一點。
-func _tree_place(frame: Transform3D, side: float, away: float, random: RandomNumberGenerator) -> Transform3D:
+## 右側還有對向軌道，要多退後一點。海裡不種樹。
+func _plant(trees: Array, distance: float, side: float, away: float, random: RandomNumberGenerator) -> void:
 	var height := random.randf_range(4.5, 9.0)
+	var turn := random.randf_range(0, TAU)
 	var x := side * away + (OPPOSITE_X if side > 0.0 else 0.0)
-	return frame.translated_local(Vector3(x, GROUND_Y - 0.1, 0)).rotated_local(Vector3.UP, random.randf_range(0, TAU)).scaled_local(Vector3(height, height, height))
+	if _is_dry(distance, x):
+		trees.append(geometry.at(distance).translated_local(Vector3(x, GROUND_Y - 0.1 + _rise(distance, x), 0)).rotated_local(Vector3.UP, turn).scaled_local(Vector3(height, height, height)))
 
 
 ## 透明的植物卡片：兩片交叉，底部在原點，高 1 公尺。columns 是圖上並排幾株。
@@ -448,7 +490,9 @@ func _add_weeds(route: Route) -> void:
 		var away := random.randf_range(5.6, 12.0)
 		var height := random.randf_range(0.35, 1.0)
 		var x := -away if side < 0.0 else OPPOSITE_X + away
-		places[random.randi_range(0, 1)].append(geometry.at(distance).translated_local(Vector3(x, GROUND_Y - 0.02, 0)).rotated_local(Vector3.UP, random.randf_range(0, TAU)).scaled_local(Vector3(height, height, height)))
+		if route.is_in_tunnel(distance) or not _is_dry(distance, x):
+			continue
+		places[random.randi_range(0, 1)].append(geometry.at(distance).translated_local(Vector3(x, GROUND_Y - 0.02 + _rise(distance, x), 0)).rotated_local(Vector3.UP, random.randf_range(0, TAU)).scaled_local(Vector3(height, height, height)))
 	for kind in places.size():
 		var typed: Array[Transform3D] = []
 		typed.assign(places[kind])
@@ -547,9 +591,13 @@ func _add_gable_roof(top: Transform3D, size: Vector3, color: Color, wall: Color,
 
 ## 車站附近房子多，兩站之間以樹木為主。
 func town_density(route: Route, distance: float) -> float:
+	if route.scenery == "city":
+		return CITY_TOWN
 	var nearest := INF
 	for station: Dictionary in route.stations:
 		nearest = minf(nearest, absf(distance - station["position_m"]))
+	if route.scenery == "coast":
+		return clampf(1.0 - nearest / 420.0, 0.0, 0.8)
 	return clampf(1.0 - nearest / 700.0, 0.12, 0.85)
 
 

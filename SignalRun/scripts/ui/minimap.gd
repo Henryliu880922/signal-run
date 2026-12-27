@@ -11,6 +11,8 @@ const TABLE := Color(0.055, 0.086, 0.133, 0.96)
 const HEADER := Color(0.12, 0.25, 0.45, 0.95)
 const INK := Color("e6edf5")
 const TRACK := Color("9fb0c2")
+## 隧道的路段蓋上一層淡淡的灰色。
+const TUNNEL := Color(0.75, 0.8, 0.86, 0.3)
 const CURVE := Color("f2c230")
 const PLATFORM := Color("e6edf5")
 const CROSSING := Color("ffb03d")
@@ -212,6 +214,13 @@ func _draw_track() -> void:
 			var next := _points[mini(i + 1, _points.size() - 1)] - _points[maxi(i - 1, 0)]
 			line.append(_to_map(_points[i]) + next.orthogonal().normalized() * -gap * side)
 		draw_polyline(line, TRACK if side == 0.0 else Color(TRACK, 0.4), 3.0 if side == 0.0 else 2.0, true)
+	for tunnel: Dictionary in _session.route.tunnels:
+		var line := PackedVector2Array()
+		var distance: float = tunnel["from_m"]
+		while distance < tunnel["to_m"]:
+			line.append(_to_map(_place(distance)) + _right_at(distance) * gap / 2.0)
+			distance += POINT_STEP_M
+		draw_polyline(line, TUNNEL, gap + 12.0)
 	for section: Dictionary in _session.route.speed_limits:
 		# 機廠另外畫，不標限速。
 		if section["reason"] == Yard.NAME:

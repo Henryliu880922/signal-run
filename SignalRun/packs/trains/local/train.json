@@ -1,0 +1,17 @@
+{
+  "name": "地方電車",
+  "look": "local",
+  "cars": 2,
+  "empty_tons": 64,
+  "max_speed_kmh": 95,
+  "max_reverse_kmh": 25,
+  "max_acceleration_kmhs": 2.3,
+  "max_service_brake_kmhs": 3.7,
+  "emergency_brake_kmhs": 4.5,
+  "power_notches": 4,
+  "brake_notches": 7,
+  "car_length_m": 20,
+  "power_taper_from_kmh": 40,
+  "running_resistance_kmhs": 0.09,
+  "response_kmhs_per_s": 4.5
+}

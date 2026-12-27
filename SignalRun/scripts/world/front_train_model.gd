@@ -10,14 +10,9 @@ const METAL := Color("6d767e")
 const UNDER := Color("3a4046")
 const INSIDE := Color("fff0c8")
 const LEAF_X := 1.424
-const CARS := 4
-## 每節車廂的車門，離車廂中心的距離。
-const DOOR_SPOTS := [-6.0, 0.0, 6.0]
-const DOOR_COUNT := CARS * 3
 const DOOR_LEAF_M := 0.65
 
-## 裝集電弓的車廂，以及兩段臂桿的長度。
-const PANTOGRAPH_CARS := [1, 2]
+## 集電弓兩段臂桿的長度。
 const ROOF_Y := 3.76
 const ARM_M := 1.05
 const ARM_BASE_Y := 4.0
@@ -29,27 +24,24 @@ const DETAIL_VIEW_M := [45.0, 110.0]
 
 var _cars: Array[Node3D] = []
 var _axles: Array[Node3D] = []
-## 每節車廂都一樣的零件只做一份，好幾列車共用：[這一份的材質, 車軸, 近看的零件, 遠看的零件]。
+## 每節車廂都一樣的零件只做一份，好幾列車共用：車軸、遠看的零件，以及每一種車廂近看的零件。
 static var _shared := {}
+var _look: TrainLook
 ## 集電弓：[下臂, 上臂, 碰電車線的橫桿]。
 var _pantographs: Array[Array] = []
 ## 車門的左右門片：[節點, 關上時的位置, 打開的方向]。
 var _leaves: Array[Array] = []
 
 
-## 第 index 個車門離車頭的距離。
-static func door_offset(index: int) -> float:
-	return (floori(index / 3.0) + 0.5) * CAR_LENGTH_M + DOOR_SPOTS[index % 3]
-
-
 ## rear_light 是靠近後方那一端的燈色：同向列車是紅色車尾燈，對向列車是車頭燈。
-func build(car_count: int, lights_on: bool, rear_light := TAIL_LIGHT, has_doors := false) -> void:
+## look 沒給時是通勤電車。
+func build(car_count: int, lights_on: bool, rear_light := TAIL_LIGHT, has_doors := false, look: TrainLook = null) -> void:
+	_look = look if look != null else TrainLook.new()
 	var front_light := HEAD_LIGHT if rear_light == TAIL_LIGHT else TAIL_LIGHT
-	_prepare_shared(lights_on)
 	for i in car_count:
 		var car := Node3D.new()
 		var batch := MeshBatch.new()
-		var body := TrainBody.new(batch, lights_on)
+		var body := TrainBody.new(batch, lights_on, _look)
 		body.add_shell(i == 0, i == car_count - 1)
 		if i == 0:
 			body.add_nose(-1.0, front_light)
@@ -60,15 +52,15 @@ func build(car_count: int, lights_on: bool, rear_light := TAIL_LIGHT, has_doors 
 		else:
 			body.add_gangway(1.0)
 		batch.box(_at(0, 0.88, 0), Vector3(2.5, 0.1, CAR_LENGTH_M - 1.6), Surfaces.coat("paint"), UNDER)
-		body.add_roof_fittings(PANTOGRAPH_CARS.has(i))
+		body.add_roof_fittings(_look.pantograph_cars.has(i))
 		if has_doors:
-			for spot: float in DOOR_SPOTS:
+			for spot in _look.door_spots:
 				_add_doorway(batch, spot, lights_on)
 				_add_door(car, spot, lights_on)
-		if PANTOGRAPH_CARS.has(i):
+		if _look.pantograph_cars.has(i):
 			_add_pantograph(car)
 		_add_node(car, batch.to_mesh())
-		_add_details(car, lights_on, has_doors)
+		_add_details(car, i == 0, i == car_count - 1, lights_on, has_doors)
 		_add_axles(car)
 		add_child(car)
 		_cars.append(car)
@@ -115,40 +107,45 @@ func set_layer(layer: int) -> void:
 			node.layers = layer
 
 
-## 畫質沒變時，之前做好的零件可以繼續用。
-static func _prepare_shared(lights_on: bool) -> void:
+## 畫質沒變時，之前做好的零件可以繼續用。回傳這一種車廂的名稱。
+static func _prepare_shared(look: TrainLook, front_is_cab: bool, back_is_cab: bool, lights_on: bool) -> String:
 	if _shared.get("made_with") != Surfaces.coat("paint"):
 		_shared = {"made_with": Surfaces.coat("paint"), "axle": RunningGear.make_axle()}
 		var far := MeshBatch.new()
 		RunningGear.add_far(far)
 		_shared["far"] = far.to_mesh()
-	if _shared.has(lights_on):
-		return
+	# 車頭蓋住的窗不裝，所以車頭那一節可能和中間的不一樣。
+	var ends := look.windows_between(-look.nose_from if front_is_cab else -INF, look.nose_from if back_is_cab else INF)
+	var name := "%s %s %s" % [look.side_picture, lights_on, ends]
+	if _shared.has(name):
+		return name
 	# 左側的車門會動的列車，左側的門片另外做。
 	for side: float in [-1.0, 1.0]:
 		var doors := MeshBatch.new()
-		var body := TrainBody.new(doors, lights_on)
-		for spot: float in DOOR_SPOTS:
+		var body := TrainBody.new(doors, lights_on, look)
+		for spot in look.door_spots:
 			for way: float in [-1.0, 1.0]:
 				var center := spot + way * DOOR_LEAF_M / 2.0
 				body.add_leaf(_leaf_place(side, 1.4, center), side, center, way)
-		_shared[[lights_on, side]] = doors.to_mesh()
+		_shared[[name, side]] = doors.to_mesh()
 	var near := MeshBatch.new()
-	var body := TrainBody.new(near, lights_on)
+	var body := TrainBody.new(near, lights_on, look)
 	for side: float in [-1.0, 1.0]:
-		body.add_windows(side)
-		for spot: float in DOOR_SPOTS:
+		body.add_windows(side, front_is_cab, back_is_cab)
+		for spot in look.door_spots:
 			body.add_door_frame(side, spot)
 	RunningGear.add_near(near)
-	_shared[lights_on] = near.to_mesh()
+	_shared[name] = near.to_mesh()
+	return name
 
 
-func _add_details(car: Node3D, lights_on: bool, has_doors: bool) -> void:
+func _add_details(car: Node3D, front_is_cab: bool, back_is_cab: bool, lights_on: bool, has_doors: bool) -> void:
+	var name := _prepare_shared(_look, front_is_cab, back_is_cab, lights_on)
 	var view: float = DETAIL_VIEW_M[0 if Quality.is_simple() else 1]
-	_add_node(car, _shared[lights_on]).visibility_range_end = view
-	_add_node(car, _shared[[lights_on, 1.0]]).visibility_range_end = view
+	_add_node(car, _shared[name]).visibility_range_end = view
+	_add_node(car, _shared[[name, 1.0]]).visibility_range_end = view
 	if not has_doors:
-		_add_node(car, _shared[[lights_on, -1.0]]).visibility_range_end = view
+		_add_node(car, _shared[[name, -1.0]]).visibility_range_end = view
 	_add_node(car, _shared["far"]).visibility_range_begin = view
 
 
@@ -198,7 +195,7 @@ func _add_door(car: Node3D, spot: float, lights_on: bool) -> void:
 	for way: float in [-1.0, 1.0]:
 		var closed_z := spot + way * DOOR_LEAF_M / 2.0
 		var batch := MeshBatch.new()
-		TrainBody.new(batch, lights_on).add_leaf(_leaf_place(-1.0, LEAF_X, 0.0), -1.0, closed_z, way)
+		TrainBody.new(batch, lights_on, _look).add_leaf(_leaf_place(-1.0, LEAF_X, 0.0), -1.0, closed_z, way)
 		var leaf := _add_node(car, batch.to_mesh())
 		leaf.position = Vector3(0, 0, closed_z)
 		_leaves.append([leaf, closed_z, way])

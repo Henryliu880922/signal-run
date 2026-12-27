@@ -29,6 +29,8 @@ const CHANCE := 0.8
 ## 離上一站至少這麼遠、離下一站還有這麼遠才會發生，避開起步和進站。
 const AFTER_START_M := 500.0
 const BEFORE_STOP_M := 900.0
+## 站和站很近時，上面的距離最多佔這一段路的多少。
+const SHORT_PARTS := [0.4, 0.5, 0.45]
 ## 到了預定位置時如果正好在減速或等紅燈，就等車子跑起來再發生。離下一站不到這麼遠時，留到過站之後。
 const LATEST_BEFORE_STOP_M := 600.0
 const MIN_SPEED_MPS := 8.0
@@ -70,8 +72,10 @@ func plan(route: Route, random: RandomNumberGenerator, is_dark: bool) -> void:
 		if last == Kind.DOOR:
 			_door_stations.append(from)
 			continue
-		var low: float = route.stations[from]["position_m"] + AFTER_START_M
-		var high: float = route.stations[from + 1]["position_m"] - BEFORE_STOP_M
+		var start: float = route.stations[from]["position_m"]
+		var stop: float = route.stations[from + 1]["position_m"]
+		var low := start + minf(AFTER_START_M, (stop - start) * SHORT_PARTS[0])
+		var high := stop - minf(BEFORE_STOP_M, (stop - start) * SHORT_PARTS[1])
 		_on_line.append({"at_m": random.randf_range(low, maxf(low, high)), "kind": last})
 
 
@@ -134,8 +138,11 @@ func _watch_line(train: TrainSim, power: PowerSupply) -> void:
 ## 剛離站或快進站時不發生故障。
 func _is_near_station(position_m: float) -> bool:
 	for i in range(_route.first_station, _route.last_station + 1):
-		var ahead: float = _route.stations[i]["position_m"] - position_m
-		if ahead > -AFTER_START_M and ahead < LATEST_BEFORE_STOP_M:
+		var here: float = _route.stations[i]["position_m"]
+		var ahead := here - position_m
+		var before: float = here - _route.stations[i - 1]["position_m"] if i > _route.first_station else INF
+		var after: float = _route.stations[i + 1]["position_m"] - here if i < _route.last_station else INF
+		if ahead > -minf(AFTER_START_M, after * SHORT_PARTS[0]) and ahead < minf(LATEST_BEFORE_STOP_M, before * SHORT_PARTS[2]):
 			return true
 	return false
 

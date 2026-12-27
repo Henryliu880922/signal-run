@@ -25,7 +25,7 @@ android {
         applicationId = "com.signalrun.game"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
+        versionCode = 7
         versionName = "0.0.1-PreRelease"
 
         ndk {

@@ -1,0 +1,17 @@
+{
+  "name": "特急電車",
+  "look": "express",
+  "cars": 4,
+  "empty_tons": 152,
+  "max_speed_kmh": 130,
+  "max_reverse_kmh": 25,
+  "max_acceleration_kmhs": 2.8,
+  "max_service_brake_kmhs": 4.8,
+  "emergency_brake_kmhs": 5.8,
+  "power_notches": 4,
+  "brake_notches": 7,
+  "car_length_m": 20,
+  "power_taper_from_kmh": 75,
+  "running_resistance_kmhs": 0.06,
+  "response_kmhs_per_s": 6.0
+}

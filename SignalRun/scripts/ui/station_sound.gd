@@ -6,6 +6,8 @@ signal announced(text: String)
 
 const NEXT_DELAY_M := 180.0
 const ARRIVING_M := 800.0
+## 站和站很近時，走到一半就播快到站的廣播。
+const ARRIVING_PART := 0.45
 const VOICE_LEVEL := 0.75
 ## 車廂裡的說話聲最大多大聲，和幾個人的時候最大聲。
 const CHATTER := 0.14
@@ -95,10 +97,16 @@ func _update_announcements(session: DriveSession, delta: float) -> void:
 	if session.is_past_last() or session.next_station == session.route.first_station or session.train.direction != TrainSim.FORWARD:
 		return
 	var from: float = session.route.stations[session.next_station - 1]["position_m"]
-	if session.distance_to_target() < ARRIVING_M:
+	if _is_arriving(session):
 		_announce("arriving", session.next_station)
 	elif session.train.position_m - from > NEXT_DELAY_M:
 		_announce("next", session.next_station)
+
+
+func _is_arriving(session: DriveSession) -> bool:
+	var stations := session.route.stations
+	var leg: float = stations[session.next_station]["position_m"] - stations[session.next_station - 1]["position_m"]
+	return session.distance_to_target() < minf(ARRIVING_M, leg * ARRIVING_PART)
 
 
 func _announce(kind: String, station: int) -> void:
@@ -143,7 +151,7 @@ func _on_doors_changed(state: PlatformStop.DoorState) -> void:
 func repeat_announcement(session: DriveSession) -> void:
 	if session.is_past_last() or _speaking != null or not _queue.is_empty():
 		return
-	var kind := "arriving" if session.distance_to_target() < ARRIVING_M else "next"
+	var kind := "arriving" if _is_arriving(session) else "next"
 	_said.erase(_file_for(kind, session.next_station))
 	_announce(kind, session.next_station)
 

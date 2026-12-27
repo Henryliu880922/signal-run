@@ -30,6 +30,9 @@ const TARGET_HEIGHT := 2.4
 const MIN_HEIGHT := 0.8
 ## 不讓鏡頭離軌道太遠，免得鑽進房子裡。
 const MAX_SIDE := 12.5
+## 在隧道裡最多能離本線多遠、多高。
+const TUNNEL_SIDE := Vector2(-2.4, 5.9)
+const TUNNEL_TOP := 5.0
 ## 遊戲畫面設計時的高度。平板和摺疊機的畫面比較方，會比這個高。
 const SCREEN_HEIGHT := 720.0
 ## 手指滑過整個畫面高度時轉動的角度。
@@ -37,6 +40,10 @@ const TURN_PER_SCREEN := deg_to_rad(150.0)
 const WHEEL_STEP := 1.12
 
 var view := View.CAB
+## 列車多長，短的列車鏡頭看著比較前面的地方。
+var train_m := 80.0
+## 眼睛在路線上的位置，用來判斷是不是在隧道裡。
+var eye_m := 0.0
 
 var _yaw := 0.0
 var _pitch := 0.0
@@ -70,17 +77,20 @@ static func fov_for(base: float, screen_height: float) -> float:
 
 
 ## front_m 是車頭在路線上的位置。
-func transform_at(front_m: float, geometry: TrackGeometry) -> Transform3D:
+func transform_at(front_m: float, geometry: TrackGeometry, route: Route) -> Transform3D:
+	eye_m = front_m
 	var turn := Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
 	if view == View.CAB:
 		return geometry.at(front_m).translated_local(EYE) * Transform3D(turn, Vector3.ZERO)
 	if view == View.SALOON:
 		return saloon_at(front_m, geometry) * Transform3D(turn, Vector3(0, SALOON_EYE_Y, _walk_z))
-	var target_m: float = front_m - START[view][3]
+	var target_m: float = front_m - minf(START[view][3], train_m * 0.75)
 	var frame := geometry.at(target_m)
 	var offset := Vector3(0, TARGET_HEIGHT, 0) + turn * Vector3(0, 0, _distance)
 	offset.y = maxf(offset.y, MIN_HEIGHT)
 	offset.x = clampf(offset.x, -MAX_SIDE, MAX_SIDE)
+	eye_m = target_m - offset.z
+	offset = _stay_in_tunnel(offset, route.tunnel_depth(eye_m))
 	offset = _stay_in_yard(offset, target_m, geometry.line_m)
 	return frame * Transform3D(turn, offset)
 
@@ -98,6 +108,16 @@ static func _stay_in_yard(offset: Vector3, target_m: float, line_m: float) -> Ve
 ## 第一節車廂的中心。
 static func saloon_at(front_m: float, geometry: TrackGeometry) -> Transform3D:
 	return geometry.at(front_m - FrontTrainModel.CAR_LENGTH_M / 2.0)
+
+
+## 靠近隧道時，鏡頭慢慢收到兩條軌道的範圍裡，才不會鑽進山裡。
+static func _stay_in_tunnel(offset: Vector3, depth: float) -> Vector3:
+	var near := smoothstep(-140.0, -15.0, depth)
+	if near <= 0.0:
+		return offset
+	offset.x = clampf(offset.x, lerpf(-MAX_SIDE, TUNNEL_SIDE.x, near), lerpf(MAX_SIDE, TUNNEL_SIDE.y, near))
+	offset.y = minf(offset.y, lerpf(MAX_DISTANCE, TUNNEL_TOP, near))
+	return offset
 
 
 func _unhandled_input(event: InputEvent) -> void:
