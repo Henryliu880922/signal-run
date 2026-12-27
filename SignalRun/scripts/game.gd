@@ -124,7 +124,7 @@ func _prepare() -> void:
 	_rig.view_changed.connect(_show_view)
 	await _advance(0.7)
 	var fov := _camera.fov
-	_cab.build(_dashboard_viewport.get_texture(), fov)
+	_cab.build(%Dashboard, _dashboard_viewport.get_texture(), fov)
 	_fit_camera(fov)
 	get_viewport().size_changed.connect(_fit_camera.bind(fov))
 	_hud.build_map(session, _world.geometry)
@@ -426,6 +426,7 @@ func _tap_dashboard(spot: Vector2) -> void:
 	if Dashboard.DOOR_BUTTON.grow(8.0).has_point(spot) and Dashboard.is_door_ready(session.platform) and not session.is_finished:
 		_train_sound.play_notch()
 		session.toggle_doors()
+		_cab.press_door()
 
 
 func _show_switches(delta: float) -> void:
@@ -510,6 +511,7 @@ func _process(delta: float) -> void:
 	_atmosphere.place_headlight(_world.geometry.at(front))
 	_cab.transform = _world.geometry.at(front)
 	_cab.update_from(session.train.notch, delta)
+	_cab.light_desk(_atmosphere.sky_light())
 	_cab.show_dashboard(_rig.view == CameraRig.View.CAB, _camera)
 	# 車頭進了車庫就淋不到雨。
 	var is_under_roof := Yard.is_under_roof(front, session.route.length_m)

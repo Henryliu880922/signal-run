@@ -17,8 +17,8 @@ const SOUND_SPEED_MPS := 340.0
 const LANGUAGES: Array[String] = ["", "zh_", "en_"]
 ## 廣播的風格：先播哪種語言，快到站時有沒有音樂。
 const STYLES := {
-	"metro": {"name": "台灣捷運", "order": ["zh_", "en_", ""], "melody": true},
-	"japan": {"name": "日本", "order": ["", "zh_", "en_"], "melody": false},
+	"metro": {"name": "台灣捷運", "order": ["zh_", "en_", ""], "melody": true, "note": "快到站時先放音樂，再播國語、英語、日語"},
+	"japan": {"name": "日本", "order": ["", "zh_", "en_"], "melody": false, "note": "依序播日語、國語、英語"},
 }
 const MELODY := "arrival_melody"
 ## 一句播完，停一下再播下一句。錄音頭尾另有約 0.4 秒空白，加起來是兩秒。音樂後面很快就接廣播。

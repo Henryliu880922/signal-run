@@ -150,6 +150,21 @@ static func inside_glass() -> StandardMaterial3D:
 	return _made["inside_glass"]
 
 
+## 車子裡面的金屬小零件，顏色寫在頂點上。
+static func inside_tinted(self_light: float) -> StandardMaterial3D:
+	var key := ["inside_tinted", self_light]
+	if not _made.has(key):
+		var material := _tinted()
+		material.roughness = 0.4
+		material.metallic = 0.3
+		material.disable_fog = true
+		material.emission_enabled = self_light > 0.0
+		material.emission = Color(0.6, 0.6, 0.6)
+		material.emission_energy_multiplier = self_light * 0.4
+		_made[key] = material
+	return _made[key]
+
+
 ## 車廂裡的乘客，衣服顏色寫在頂點上。
 static func inside_people(self_light: float) -> StandardMaterial3D:
 	var key := ["people", self_light]
@@ -162,6 +177,25 @@ static func inside_people(self_light: float) -> StandardMaterial3D:
 		material.emission_energy_multiplier = self_light * 0.5
 		_made[key] = material
 	return _made[key]
+
+
+## 駕駛台上有圓角和金屬的零件。is_plate 是畫了影子的底板。
+static func desk(is_plate := false) -> ShaderMaterial:
+	var key := "desk_plate" if is_plate else "desk"
+	if not _made.has(key):
+		var material := ShaderMaterial.new()
+		material.shader = load("res://shaders/desk.gdshader")
+		if is_plate:
+			material.set_shader_parameter("picture", texture("dash_desk.jpg"))
+		_made[key] = material
+	return _made[key]
+
+
+## 窗外的光和駕駛室裡的燈照在駕駛台上有多亮。
+static func light_desk(daylight: Color, lamp: float) -> void:
+	for is_plate: bool in [false, true]:
+		desk(is_plate).set_shader_parameter("daylight", Vector3(daylight.r, daylight.g, daylight.b))
+		desk(is_plate).set_shader_parameter("lamp", lamp)
 
 
 static func inside_glow(color: Color) -> StandardMaterial3D:
@@ -191,6 +225,37 @@ static func picture(name: String, rough: float, metallic := 0.0, is_lit := false
 		material.emission_energy_multiplier = 1.1
 	_made[key] = material
 	return material
+
+
+## 車身貼圖上的玻璃，圖案和 picture 一樣，表面更光滑，會映出天空。
+static func window(name: String, is_lit: bool) -> StandardMaterial3D:
+	var key := [name, is_lit, "window"]
+	if not _made.has(key):
+		var material: StandardMaterial3D = picture(name, 0.32, 0.15, is_lit).duplicate()
+		material.roughness = 0.06
+		material.metallic = 0.3
+		_made[key] = material
+	return _made[key]
+
+
+## 遠處的街道建築：貼在盒子上的照片，沒有房子的地方不畫。
+static func town_photo(folder: String, is_lit: bool) -> StandardMaterial3D:
+	var key := ["town_photo", is_lit]
+	if not _made.has(key):
+		var material := _new_material()
+		material.albedo_texture = load(folder + "far.png")
+		# 和 town.gdshader 的 TONE 乘上髒污後一樣亮，換成立體模型時才不會閃一下。
+		material.albedo_color = Color(0.648, 0.648, 0.648).linear_to_srgb()
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.alpha_scissor_threshold = 0.5
+		material.roughness = 0.9
+		material.metallic_specular = 0.0
+		material.emission_enabled = is_lit
+		if is_lit:
+			material.emission_texture = load(folder + "far_lit.jpg")
+			material.emission_energy_multiplier = 1.1
+		_made[key] = material
+	return _made[key]
 
 
 ## 天黑時，販賣機的正面整片會亮。

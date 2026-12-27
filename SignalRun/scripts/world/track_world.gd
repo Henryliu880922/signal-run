@@ -337,16 +337,22 @@ func _add_scenery(route: Route) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 20261226
 	var trees: Array = [[], [], [], []]
+	# 有街道建築的素材就用，沒有時用下面的簡單房子。
+	var buildings: TownBuildings = TownBuildings.new() if TownBuildings.is_installed() else null
+	if buildings != null:
+		buildings.plan(self, route, _lights_on)
+		buildings.build()
 	var distance := TrackGeometry.START_M
 	while distance < geometry.end_m:
 		for side: float in [-1.0, 1.0]:
 			if _is_reserved(route, distance):
 				continue
 			var frame := geometry.at(distance + random.randf_range(-4.0, 4.0))
-			var town := _town_density(route, distance)
+			var town := town_density(route, distance)
 			var clear := 9.0 if _is_in_yard(route, distance) else 0.0
 			if random.randf() < town:
-				_add_building(frame, side, town, random)
+				if buildings == null:
+					_add_building(frame, side, town, random)
 				if random.randf() < 0.5 and clear == 0.0:
 					trees[random.randi_range(0, 1)].append(_tree_place(frame, side, random.randf_range(13, 17), random))
 			else:
@@ -355,7 +361,10 @@ func _add_scenery(route: Route) -> void:
 					var away := random.randf_range(14 + clear, 70)
 					if side < 0.0 and _is_on_side_road(away, random):
 						continue
-					trees[kind].append(_tree_place(geometry.at(distance + random.randf_range(-8, 8)), side, away, random))
+					var spot := distance + random.randf_range(-8, 8)
+					if buildings != null and buildings.is_taken(side, spot, away + (OPPOSITE_X if side > 0.0 else 0.0)):
+						continue
+					trees[kind].append(_tree_place(geometry.at(spot), side, away, random))
 		distance += 14.0
 	for kind in trees.size():
 		var typed: Array[Transform3D] = []
@@ -476,6 +485,11 @@ func _add_building(frame: Transform3D, side: float, town: float, random: RandomN
 	_add_box(place, Vector3(0, 0.08, 0), Vector3(size.x + 1.6, 0.16, size.z + 1.6), Surfaces.photo("concrete"), Color("bdbab4"))
 
 
+## 街道建築周圍的水泥地。
+func add_yard(place: Transform3D, size: Vector2) -> void:
+	_add_box(place, Vector3(0, 0.03, 0), Vector3(size.x, 0.16, size.y), Surfaces.photo("concrete"), Color("bdbab4"))
+
+
 func _add_walls(place: Transform3D, size: Vector3, bays: Vector2i, storeys: int, material: Material, tint: Color, random: RandomNumberGenerator) -> void:
 	var half := Vector3(size.x, 0, size.z) / 2.0
 	var corners := [Vector3(-half.x, 0, half.z), Vector3(half.x, 0, half.z), Vector3(half.x, 0, -half.z), Vector3(-half.x, 0, -half.z)]
@@ -532,7 +546,7 @@ func _add_gable_roof(top: Transform3D, size: Vector3, color: Color, wall: Color,
 
 
 ## 車站附近房子多，兩站之間以樹木為主。
-func _town_density(route: Route, distance: float) -> float:
+func town_density(route: Route, distance: float) -> float:
 	var nearest := INF
 	for station: Dictionary in route.stations:
 		nearest = minf(nearest, absf(distance - station["position_m"]))

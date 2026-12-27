@@ -1,15 +1,12 @@
 class_name Dashboard
 extends Control
 ## 駕駛台上的儀表：時速表、煞車表、電流表、電壓表、行車資訊螢幕和指示燈。只負責顯示。
-## 底板和金屬框是貼圖 dash_panel.jpg，這裡畫會動的部分。位置要和 tools/make_dashboard.py 一致。
+## 這裡只畫字、刻度和燈色。立體的外殼在 DashModel，指針在 DashboardGlass，影子畫在 dash_desk.jpg，位置要和 tools/make_dashboard.py 一致。
 
 const PANEL_SIZE := Vector2(1040, 200)
-const GLASS := preload("res://assets/textures/dash_glass.png")
 const DARK := Color("0d1014")
 const INK := Color("e6edf5")
 const DIM := Color("93a0ae")
-const NEEDLE := Color("ff5a36")
-const HUB := Color("2b2f34")
 const LIMIT_COLOR := Color("ff4d4d")
 const ATS_COLOR := Color("ffc21f")
 const POWER_COLOR := Color("4aa3ff")
@@ -37,6 +34,7 @@ const DOOR_BUTTON := Rect2(814, 16, 212, 52)
 const LAMP_AREA := Rect2(814, 72, 212, 112)
 const DOOR_BLINKS_PER_S := 1.4
 const LAMP_COLUMNS := 2
+const LAMP_ROWS := 3
 const LAMP_GAP := 4.0
 ## 電流表和電壓表的刻度範圍。
 const AMPS := Vector2(-1000, 2000)
@@ -162,12 +160,27 @@ func _draw() -> void:
 		_draw_direction()
 		_draw_screen()
 	_draw_door()
+	var areas := lamp_areas()
 	for i in _lamps.size():
-		var rows := ceili(float(_lamps.size()) / LAMP_COLUMNS)
-		var cell := (LAMP_AREA.size + Vector2.ONE * LAMP_GAP) / Vector2(LAMP_COLUMNS, rows)
-		var place := LAMP_AREA.position + cell * Vector2(i % LAMP_COLUMNS, floori(float(i) / LAMP_COLUMNS))
-		_draw_lamp(Rect2(place, cell - Vector2.ONE * LAMP_GAP), _lamps[i])
-	draw_texture_rect(GLASS, Rect2(Vector2.ZERO, PANEL_SIZE), false)
+		_draw_lamp(areas[i], _lamps[i])
+
+
+## 六個指示燈的位置，由左到右、由上到下。
+static func lamp_areas() -> Array[Rect2]:
+	var cell := (LAMP_AREA.size + Vector2.ONE * LAMP_GAP) / Vector2(LAMP_COLUMNS, LAMP_ROWS)
+	var areas: Array[Rect2] = []
+	for i in LAMP_COLUMNS * LAMP_ROWS:
+		areas.append(Rect2(LAMP_AREA.position + cell * Vector2(i % LAMP_COLUMNS, floori(float(i) / LAMP_COLUMNS)), cell - Vector2.ONE * LAMP_GAP))
+	return areas
+
+
+## 四支指針現在指著哪裡。rim 是錶框比底板高多少。
+func needles() -> Array[Dictionary]:
+	var all: Array[Dictionary] = [{"center": SPEED_CENTER, "radius": SPEED_RADIUS - 2.0, "rim": DashModel.SPEED_RIM_Z, "length": 72.0, "hub": 11.0, "angle": _angle(_kmh / MAX_KMH)}]
+	var values: Array[float] = [_brake, inverse_lerp(AMPS.x, AMPS.y, _amps), inverse_lerp(VOLTS.x, VOLTS.y, _volts)]
+	for i in GAUGE_CENTERS.size():
+		all.append({"center": GAUGE_CENTERS[i], "radius": GAUGE_RADIUS - 1.0, "rim": DashModel.GAUGE_RIM_Z, "length": GAUGE_RADIUS - 14.0, "hub": 7.0, "angle": _angle(values[i])})
+	return all
 
 
 func _draw_speedometer() -> void:
@@ -184,7 +197,6 @@ func _draw_speedometer() -> void:
 	if _ceiling < MAX_KMH:
 		_draw_tick(SPEED_CENTER, SPEED_RADIUS, _ceiling / MAX_KMH, 20, ATS_COLOR, 6)
 	_draw_centered(SPEED_CENTER + Vector2(0, -24), "km/h", 13, DIM)
-	_draw_needle(SPEED_CENTER, 70, minf(1.0, _kmh / MAX_KMH), 11.0)
 	# 指針下方的數字時速。
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color("05080a")
@@ -205,9 +217,8 @@ func _draw_gauge(center: Vector2, title: String, readout: String, zero: float, v
 	for i in 13:
 		var is_major := i % 2 == 0
 		_draw_tick(center, GAUGE_RADIUS - 8, i / 12.0, 8 if is_major else 4, INK if is_major else DIM, 2.0 if is_major else 1.2)
-	_draw_needle(center, GAUGE_RADIUS - 15, value, 7.0)
-	_draw_centered(center + Vector2(0, 22), "" if _is_dark else readout, 15, INK)
-	_draw_centered(center + Vector2(0, 39), title, 14, INK)
+	_draw_centered(center + Vector2(0, 19), "" if _is_dark else readout, 15, INK)
+	_draw_centered(center + Vector2(0, 33), title, 13, INK)
 
 
 ## 段位燈條：左邊是緊急和煞車，中間 N，右邊是加速。從 N 亮到現在的段位，目前這一段最亮。
@@ -268,18 +279,6 @@ func _draw_screen() -> void:
 func _draw_tick(center: Vector2, radius: float, ratio: float, length: float, color: Color, width: float) -> void:
 	var direction := _direction(ratio)
 	draw_line(center + direction * (radius - 3), center + direction * (radius - 3 - length), color, width, true)
-
-
-## 前端尖、後端寬的指針，底下有影子。
-func _draw_needle(center: Vector2, length: float, ratio: float, hub: float) -> void:
-	var forward := _direction(ratio)
-	var side := forward.orthogonal() * hub * 0.36
-	for part: Array in [[Vector2(2, 4), Color(0, 0, 0, 0.45)], [Vector2.ZERO, NEEDLE]]:
-		var origin: Vector2 = center + part[0]
-		draw_colored_polygon([origin - forward * hub * 1.8 + side, origin + forward * length + side * 0.2, origin + forward * length - side * 0.2, origin - forward * hub * 1.8 - side], part[1])
-	draw_circle(center + Vector2(1, 2), hub + 1.0, Color(0, 0, 0, 0.5), true, -1.0, true)
-	draw_circle(center, hub, HUB, true, -1.0, true)
-	draw_arc(center, hub - 1.5, PI * 1.05, PI * 1.75, 12, Color(1, 1, 1, 0.5), 1.5, true)
 
 
 ## 指示燈：亮的時候整片發光，沒亮時只看得到淡淡的字。

@@ -29,8 +29,10 @@ const SILL_Y := 2.3
 const WINDOW_TOP := 3.2
 ## 儀表板中心離眼睛的距離和高度，以及往後仰的角度。
 const PANEL_DISTANCE := 0.72
-const PANEL_DROP := 0.263
-const PANEL_TILT := deg_to_rad(-20.0)
+const PANEL_DROP := 0.252
+const PANEL_TILT := deg_to_rad(-35.0)
+## 往後仰時下緣離眼睛比較近，縮小一點才放得進畫面。
+const PANEL_SCALE := 0.95
 ## 畫面上方左邊的站名和右邊的分數佔多寬。
 const LEFT_TEXTS := 285.0
 const RIGHT_TEXTS := 345.0
@@ -62,19 +64,18 @@ var is_powered := true
 var _room_light := OmniLight3D.new()
 var _room_lamp: MeshInstance3D
 var _fan_speed := 0.0
-var _dashboard_panel: Node3D
+var _dash := DashModel.new()
 var _dashboard_stand: MeshInstance3D
-var _dashboard_pixel := 1.0
 var _switch_pixel := 1.0
 var _touch_index := -1
 var _touch_from := Vector2.ZERO
 
 
-func build(dashboard: Texture2D, camera_fov: float) -> void:
+func build(dashboard: Dashboard, texture: Texture2D, camera_fov: float) -> void:
 	_add_shell()
 	_add_front()
 	_add_desk()
-	_add_dashboard(dashboard, camera_fov)
+	_add_dashboard(dashboard, texture, camera_fov)
 	_add_fittings()
 	_add_switches(camera_fov)
 	fit_to_screen()
@@ -101,12 +102,12 @@ func _unhandled_input(event: InputEvent) -> void:
 ## 畫面上的位置對應到儀表上的哪裡。
 func _dashboard_spot(screen: Vector2) -> Vector2:
 	var camera := get_viewport().get_camera_3d()
-	var place := _dashboard_panel.global_transform
+	var place := _dash.global_transform
 	var hit: Variant = Plane(place.basis.z.normalized(), place.origin).intersects_ray(camera.project_ray_origin(screen), camera.project_ray_normal(screen))
 	if hit == null:
 		return Vector2.INF
 	var local: Vector3 = place.affine_inverse() * (hit as Vector3)
-	return Vector2(local.x, -local.y) / _dashboard_pixel + Dashboard.PANEL_SIZE / 2.0
+	return Vector2(local.x, -local.y) / _dash.pixel() + Dashboard.PANEL_SIZE / 2.0
 
 
 ## 儀表的字畫在螢幕上，只有駕駛室視角要畫。
@@ -117,9 +118,21 @@ func show_dashboard(is_shown: bool, camera: Camera3D) -> void:
 
 
 func update_from(notch: int, delta: float) -> void:
+	_dash.update_from(delta)
 	_lever.rotation.x = lerp_angle(_lever.rotation.x, -notch * LEVER_STEP, minf(1.0, delta * 14.0))
 	_fan_speed = move_toward(_fan_speed, FAN_SPEED if is_fan_on and is_powered else 0.0, delta * FAN_SPEED * 0.6)
 	_fan.rotation.z += delta * _fan_speed
+
+
+## 儀表板和把手照窗外的光線變亮變暗。天黑時靠儀表燈和室內燈。
+func light_desk(sky: Color) -> void:
+	var is_lit := is_room_lit and is_powered
+	var daylight := sky.lerp(Color.WHITE * sky.get_luminance(), 0.6)
+	Surfaces.light_desk(daylight * (0.35 if RunConditions.lights_on() else 1.0), (0.22 if is_powered else 0.08) + (0.3 if is_lit else 0.0))
+
+
+func press_door() -> void:
+	_dash.press_door()
 
 
 func flip_room_light(is_on: bool) -> void:
@@ -167,7 +180,7 @@ func _add_shell() -> void:
 		var high := Vector3(0, WINDOW_TOP, 0)
 		_walls.panel(Transform3D.IDENTITY, [ends[0] + low, ends[1] + low, ends[1] + high, ends[0] + high], Surfaces.inside_glass(), Color.WHITE, Rect2(0, 0, 1, 1))
 		# 側窗下的扶手。
-		_add_box(Vector3(x - side * 0.09, SILL_Y - 0.12, -0.35), Vector3(0.03, 0.03, 0.5), METAL)
+		_add_turned(Vector3(x - side * 0.09, SILL_Y - 0.12, -0.35), Basis.IDENTITY, [Vector2(0.004, -0.262), Vector2(0.013, -0.255), Vector2(0.015, -0.24), Vector2(0.015, 0.24), Vector2(0.013, 0.255), Vector2(0.004, 0.262)], [DashModel.STEEL])
 
 
 ## 室內燈，很暗，只照亮駕駛室裡面。
@@ -200,70 +213,57 @@ func _add_desk() -> void:
 	slope.rotation_degrees.x = 48.0
 	_add_box(Vector3(0, SILL_Y - 0.27, -0.42), Vector3(HALF_WIDTH * 2.0, 0.05, 0.3), DESK_TOP)
 	_add_box(Vector3(0, 1.62, -0.42), Vector3(HALF_WIDTH * 2.0, 0.8, 0.22), DESK)
-	# 主控把手，會跟著段數前後動。
-	_add_box(LEVER_PLACE + Vector3(0, -0.06, 0), Vector3(0.24, 0.12, 0.26), DESK)
-	_add_box(LEVER_PLACE, Vector3(0.2, 0.06, 0.24), BLACK)
+	_add_lever()
+
+
+## 主控把手，會跟著段數前後動。底座側邊的刻度一格是一段：橘色是煞車，白色是 N，藍色是加速。
+func _add_lever() -> void:
+	var up := Basis(Vector3.RIGHT, -PI / 2.0)
+	var sides := 6 if Quality.is_simple() else 12
+	var base := RoundMesh.new()
+	var box: Array[Vector2] = [Vector2(0.004, -0.13), Vector2(0.0, 0.012), Vector2(-0.004, 0.022), Vector2(-0.014, 0.026)]
+	base.stack(Transform3D(up, LEVER_PLACE), RoundMesh.rectangle(Vector2(0.24, 0.27), 0.025, sides), box, [DashModel.BODY, DashModel.TRIM, DashModel.TRIM, DashModel.BODY])
+	# 把手滑動的長槽，四周是金屬邊。
+	var slot: Array[Vector2] = [Vector2(0.010, 0.026), Vector2(0.008, 0.031), Vector2(0.003, 0.031), Vector2(0.0, 0.027)]
+	base.stack(Transform3D(up, LEVER_PLACE), RoundMesh.rectangle(Vector2(0.036, 0.20), 0.016, sides), slot, [DashModel.STEEL, DashModel.CHROME, DashModel.RUBBER, DashModel.FACE_EDGE])
+	for notch in range(-8, 5):
+		var color := Color("e6edf5", 0.0) if notch == 0 else Color("e2473a", 0.0) if notch == -8 else Color("ffb03d", 0.0) if notch < 0 else Color("4aa3ff", 0.0)
+		var mark: Array[Vector2] = [Vector2(0.0, 0.026), Vector2(0.0, 0.028)]
+		var place := LEVER_PLACE + Vector3(-0.058, 0.0, notch * 0.0145 + 0.026)
+		base.stack(Transform3D(up, place), RoundMesh.rectangle(Vector2(0.034 if notch == 0 else 0.022, 0.005), 0.001, 1), mark, [color])
+	add_child(base.to_node(Surfaces.desk()))
 	_lever = Node3D.new()
-	_lever.position = LEVER_PLACE
+	_lever.position = LEVER_PLACE + Vector3(0, -0.02, 0)
 	add_child(_lever)
-	_add_box(Vector3(0, 0.1, 0), Vector3(0.03, 0.2, 0.03), METAL, false, _lever)
-	_add_box(Vector3(0, 0.21, 0), Vector3(0.2, 0.04, 0.045), BLACK, false, _lever)
+	var arm := RoundMesh.new()
+	var round_sides := 12 if Quality.is_simple() else 24
+	# 橡膠防塵套、金屬桿、橫握把和中間的安全按鈕。
+	var boot: Array[Vector2] = [Vector2(0.021, 0.03), Vector2(0.023, 0.055), Vector2(0.018, 0.060), Vector2(0.020, 0.068), Vector2(0.015, 0.073), Vector2(0.016, 0.081), Vector2(0.010, 0.086)]
+	arm.stack(Transform3D(up, Vector3.ZERO), RoundMesh.circle(round_sides), boot, [DashModel.RUBBER])
+	var rod: Array[Vector2] = [Vector2(0.0095, 0.08), Vector2(0.008, 0.205), Vector2(0.014, 0.212), Vector2(0.014, 0.225)]
+	arm.stack(Transform3D(up, Vector3.ZERO), RoundMesh.circle(round_sides), rod, [DashModel.CHROME, DashModel.STEEL, DashModel.STEEL])
+	var grip: Array[Vector2] = [Vector2(0.008, -0.100), Vector2(0.015, -0.096), Vector2(0.0185, -0.088)]
+	for i in 8:
+		var x := -0.082 + i * 0.0205
+		grip.append_array([Vector2(0.0195, x), Vector2(0.0195, x + 0.014), Vector2(0.0172, x + 0.0155), Vector2(0.0172, x + 0.019)])
+	grip.append_array([Vector2(0.0185, 0.088), Vector2(0.015, 0.096), Vector2(0.008, 0.100)])
+	arm.stack(Transform3D(Basis(Vector3.UP, PI / 2.0), Vector3(0, 0.235, 0)), RoundMesh.circle(round_sides), grip, [DashModel.RUBBER])
+	var button: Array[Vector2] = [Vector2(0.013, 0.248), Vector2(0.013, 0.257), Vector2(0.010, 0.261), Vector2(0.004, 0.2625)]
+	arm.stack(Transform3D(up, Vector3.ZERO), RoundMesh.circle(round_sides), button, [DashModel.STEEL, Color("d8382c", 0.0)])
+	_lever.add_child(arm.to_node(Surfaces.desk()))
 
 
-## 儀表板裝在駕駛台上，略往後仰。底板受光，數字和指示燈自己會亮。
-func _add_dashboard(texture: Texture2D, camera_fov: float) -> void:
+## 儀表板裝在駕駛台上，往後仰，看得到按鈕和錶框的側面。
+func _add_dashboard(dashboard: Dashboard, texture: Texture2D, camera_fov: float) -> void:
 	var pixel := 2.0 * PANEL_DISTANCE * tan(deg_to_rad(camera_fov) / 2.0) / CameraRig.SCREEN_HEIGHT
-	var panel := Node3D.new()
-	panel.position = CameraRig.EYE + Vector3((LEFT_BUTTONS - RIGHT_BUTTONS) / 2.0 * pixel, -PANEL_DROP, -PANEL_DISTANCE)
-	panel.rotation.x = PANEL_TILT
-	add_child(panel)
-	_dashboard_panel = panel
-	_dashboard_pixel = pixel
-	var area := Dashboard.PANEL_SIZE * pixel
-	var plate := StandardMaterial3D.new()
-	plate.albedo_texture = Surfaces.texture("dash_panel.jpg")
-	plate.roughness = 1.0
-	plate.metallic_specular = 0.15
-	plate.albedo_color = Color(0.6, 0.6, 0.6)
-	plate.disable_fog = true
-	# 天黑後有儀表燈，看得到底板和金屬框。
-	plate.emission_enabled = true
-	plate.emission_texture = plate.albedo_texture
-	plate.emission_energy_multiplier = 0.55 if RunConditions.lights_on() else 0.3
-	var mesh := QuadMesh.new()
-	mesh.size = area
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = plate
-	panel.add_child(node)
-	_glass.setup(texture, panel, area)
+	_dash.position = CameraRig.EYE + Vector3((LEFT_BUTTONS - RIGHT_BUTTONS) / 2.0 * pixel, -PANEL_DROP, -PANEL_DISTANCE)
+	_dash.rotation.x = PANEL_TILT
+	_dash.build(pixel, Quality.is_simple())
+	add_child(_dash)
+	_glass.setup(dashboard, texture, _dash)
 	add_child(_glass)
-	# 外殼：背板、上方的遮光罩和兩側。
-	_add_box(Vector3(0, 0, -0.032), Vector3(area.x + 0.05, area.y + 0.04, 0.06), BLACK, false, panel)
-	_add_box(Vector3(0, area.y / 2.0 + 0.012, 0.012), Vector3(area.x + 0.05, 0.016, 0.05), DESK, false, panel)
-	for side: float in [-1.0, 1.0]:
-		_add_box(Vector3(side * (area.x / 2.0 + 0.014), 0, 0.004), Vector3(0.022, area.y + 0.04, 0.03), DESK, false, panel)
-	# 錶框是立體的金屬圈，轉頭時會跟著反光。
-	_add_bezel(panel, Dashboard.SPEED_CENTER, Dashboard.SPEED_RADIUS, pixel)
-	for center in Dashboard.GAUGE_CENTERS:
-		_add_bezel(panel, center, Dashboard.GAUGE_RADIUS, pixel)
 	# 支撐儀表板的台座。
-	_dashboard_stand = _add_box(Vector3(panel.position.x, 2.13, panel.position.z - 0.07), Vector3(area.x, 0.5, 0.14), DESK)
-
-
-func _add_bezel(panel: Node3D, center: Vector2, radius: float, pixel: float) -> void:
-	var ring := TorusMesh.new()
-	ring.inner_radius = radius * pixel
-	ring.outer_radius = (radius + 6.0) * pixel
-	ring.rings = 40
-	ring.ring_segments = 8
-	var node := MeshInstance3D.new()
-	node.mesh = ring
-	node.material_override = Surfaces.inside(METAL, "steel", 0.12)
-	var place := (center - Dashboard.PANEL_SIZE / 2.0) * pixel
-	node.position = Vector3(place.x, -place.y, 0.001)
-	node.rotation.x = PI / 2.0
-	panel.add_child(node)
+	_dashboard_stand = _add_box(Vector3(_dash.position.x, 2.10, _dash.position.z - 0.11), Vector3(Dashboard.PANEL_SIZE.x * pixel, 0.5, 0.14), DESK)
 
 
 ## 前窗上方的開關面板，下緣往後收，正對駕駛的眼睛。放在左上角文字和右上角分數之間，畫面比較窄時縮小。
@@ -279,8 +279,8 @@ func _add_switches(camera_fov: float) -> void:
 ## 儀表板和開關照畫面寬度縮放。平板轉向、摺疊機打開時會再算一次。
 func fit_to_screen() -> void:
 	var width := get_viewport().get_visible_rect().size.x
-	_dashboard_panel.scale = Vector3.ONE * minf(1.0, (width - LEFT_BUTTONS - RIGHT_BUTTONS) / Dashboard.PANEL_SIZE.x)
-	_dashboard_stand.scale.x = _dashboard_panel.scale.x
+	_dash.scale = Vector3.ONE * PANEL_SCALE * minf(1.0, (width - LEFT_BUTTONS - RIGHT_BUTTONS) / Dashboard.PANEL_SIZE.x)
+	_dashboard_stand.scale.x = _dash.scale.x
 	switches.scale = Vector3.ONE * minf(1.0, (width - LEFT_TEXTS - RIGHT_TEXTS) * _switch_pixel / CabSwitches.SIZE.x)
 
 
@@ -298,7 +298,17 @@ func _add_fittings() -> void:
 	_add_box(Vector3(-HALF_WIDTH + 0.13, SILL_Y + 0.0, -0.62), Vector3(0.045, 0.2, 0.055), DESK_TOP)
 	_add_box(Vector3(-HALF_WIDTH + 0.115, SILL_Y + 0.05, -0.55), Vector3(0.01, 0.02, 0.02), RED, true)
 	# 右側牆的滅火器。
-	_add_box(Vector3(HALF_WIDTH - 0.12, 1.75, -0.2), Vector3(0.14, 0.42, 0.14), RED)
+	var up := Basis(Vector3.RIGHT, -PI / 2.0)
+	_add_turned(Vector3(HALF_WIDTH - 0.12, 1.75, -0.2), up, [Vector2(0.066, -0.2), Vector2(0.07, -0.19), Vector2(0.07, 0.12), Vector2(0.062, 0.155), Vector2(0.040, 0.18), Vector2(0.022, 0.19), Vector2(0.022, 0.215)], [Color("d23b30", 0.0)])
+	_add_turned(Vector3(HALF_WIDTH - 0.12, 1.75, -0.2), up, [Vector2(0.017, 0.215), Vector2(0.017, 0.25), Vector2(0.010, 0.256)], [DashModel.RUBBER])
+	_add_turned(Vector3(HALF_WIDTH - 0.12, 1.75, -0.2), up, [Vector2(0.0712, 0.0), Vector2(0.0712, 0.07)], [Color("e9e6dc", 0.0)])
+
+
+## 圓柱形的東西：扶手、滅火器。profile 是（半徑, 高度）。
+func _add_turned(place: Vector3, turn: Basis, profile: Array[Vector2], colors: Array[Color]) -> void:
+	var mesh := RoundMesh.new()
+	mesh.stack(Transform3D(turn, place), RoundMesh.circle(12 if Quality.is_simple() else 24), profile, colors)
+	add_child(mesh.to_node(Surfaces.desk()))
 
 
 ## 有接縫和鉚釘的烤漆牆板。tint 用來分出牆、天花板和地板。

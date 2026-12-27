@@ -113,10 +113,10 @@ func _fit_to_screen() -> void:
 	%MessagePlace.add_theme_constant_override("margin_bottom", MESSAGE_ABOVE_BOTTOM + roundi(maxf(0.0, extra) / 2.0))
 
 
-## 橫放的駕駛室裡，上方就有自動和集電弓的開關，不用再放一次按鈕。畫面比較高時開關離手指遠又小，按鈕留著。
+## 橫放的駕駛室裡，上方就有集電弓的開關，不用再放一次按鈕。畫面比較高時開關離手指遠又小，按鈕留著。
+## 「自動」常用，每個視角都有按鈕。
 func _show_switch_buttons() -> void:
-	_auto.visible = not _is_cab_view or _is_tall
-	_pantograph.visible = _auto.visible
+	_pantograph.visible = not _is_cab_view or _is_tall
 
 
 func _process(_delta: float) -> void:

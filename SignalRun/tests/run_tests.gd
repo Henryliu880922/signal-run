@@ -49,6 +49,7 @@ func _init() -> void:
 	_test_faults()
 	_test_door_fault()
 	_test_windshield()
+	_test_train_body()
 	_test_surfaces()
 	_test_minimap()
 	_test_cab_switches()
@@ -750,7 +751,7 @@ func _test_settings_while_driving() -> void:
 		await process_frame
 	var game := current_scene
 	var hud: Node = game._hud
-	_check(not hud._auto.visible and not hud._pantograph.visible and not hud._minimap.visible, "駕駛室畫面不重複放開關，地圖先收起來")
+	_check(hud._auto.visible and not hud._pantograph.visible and not hud._minimap.visible, "駕駛室畫面有自動按鈕，不重複放集電弓開關，地圖先收起來")
 	var ticker: LedTicker = hud._message
 	hud.show_message("測試", 1.0)
 	ticker._process(1.5)
@@ -760,7 +761,11 @@ func _test_settings_while_driving() -> void:
 	hud.set_paused(true)
 	hud.get_node("%PauseSettings").pressed.emit()
 	var panel: SettingsPanel = hud.get_node("%SettingsPanel")
-	_check(panel.visible and not panel.get_node("%BackupLine").visible and paused, "暫停時可以打開設定，備份只在主畫面")
+	_check(panel.visible and paused and panel._categories._buttons.keys() == ["Picture", "Speed", "Sound", "About"], "暫停時可以打開設定，備份只在主畫面")
+	for key: String in panel._categories._buttons:
+		panel._categories._buttons[key].pressed.emit()
+		var pages := panel.get_node("%Pages").get_children().filter(func(page: Control) -> bool: return page.visible)
+		_check(pages.size() == 1 and pages[0].name == key, "設定分類「%s」只顯示自己那一頁" % SettingsPanel.CATEGORIES[key]["name"])
 	var layers := func() -> int: return game.get_children().filter(func(node: Node) -> bool: return node is Enhance).size()
 	panel._choose_enhance("clear")
 	panel._choose_enhance("full")
@@ -778,6 +783,15 @@ func _test_settings_while_driving() -> void:
 			game._station_sound.update_from(game.session, DT, game._rig.view == CameraRig.View.SALOON)
 		await process_frame
 		heard[view] = game._station_sound.is_loop_heard("crowd")
+	# 點在畫面上的車門按鈕，要對到儀表上的同一個位置。
+	while game._rig.view != CameraRig.View.CAB:
+		game._rig.next_view()
+	await process_frame
+	await process_frame
+	var cab: CabFrame = game._cab
+	var button := Dashboard.DOOR_BUTTON.get_center()
+	var tapped: Vector2 = cab._dashboard_spot(game._camera.unproject_position(cab._dash.global_transform * cab._dash.spot(button, DashModel.DOOR_Z)))
+	_check(Dashboard.DOOR_BUTTON.has_point(tapped), "點立體的車門按鈕會對到同一顆按鈕")
 	_check(heard.keys().all(func(view: int) -> bool: return heard[view] == (view == CameraRig.View.SALOON)), "只有車廂內視角聽得到人說話")
 	paused = false
 	unload_current_scene()
@@ -1114,6 +1128,29 @@ func _test_faces() -> void:
 	_check(PersonModel.make(3, false, cloth).surface_get_array_index_len(0) > plain and PersonModel.make_faces(cloth).size() == PersonModel.KINDS, "每一種乘客都有五官")
 
 
+func _test_train_body() -> void:
+	var nose := TrainBody.on_nose(Vector2(0.0, 1.5)).origin
+	var corner := TrainBody.on_nose(Vector2(1.39, 1.5)).origin
+	_check(nose.z <= FrontTrainModel.CAR_LENGTH_M / 2.0 and corner.z < nose.z - 0.3 and corner.z >= TrainBody.NOSE_FROM_M, "車頭是有弧度的，而且不超出車長")
+	var kept := Quality.choice
+	var faces: Array[int] = []
+	for quality: String in ["smooth", "fine"]:
+		Quality.choice = quality
+		Surfaces.prepare()
+		var train := FrontTrainModel.new()
+		train.build(2, false, FrontTrainModel.TAIL_LIGHT, true)
+		train.set_doors(1.0)
+		_check(train._leaves.size() == 12 and is_equal_approx(absf(train._leaves[0][0].position.z - train._leaves[0][1]), FrontTrainModel.DOOR_LEAF_M * 0.95), "%s：左側每一片門都會打開" % quality)
+		var count := 0
+		for node: MeshInstance3D in train.find_children("*", "MeshInstance3D", true, false):
+			count += floori(node.mesh.get_faces().size() / 3.0)
+		faces.append(count)
+		train.free()
+	Quality.choice = kept
+	Surfaces.prepare()
+	_check(faces[0] < faces[1] * 0.7, "流暢畫質的列車比較省力（%d 面，精緻 %d 面）" % faces)
+
+
 func _test_surfaces() -> void:
 	var all_there := true
 	for name: String in Surfaces.PHOTOS:
@@ -1145,6 +1182,19 @@ func _test_dashboard() -> void:
 	session.train.emergency_override = true
 	dashboard.update_from(session, DT)
 	_check(dashboard._notch == session.train.emergency_notch, "ATS 緊急煞車時，儀表也顯示緊急")
+	var needles := dashboard.needles()
+	_check(needles.size() == 4 and is_equal_approx(needles[0]["angle"], Dashboard.FROM_ANGLE) and needles[1]["angle"] > needles[2]["angle"] - TAU, "立體指針照儀表的數值轉動")
+	var body := RoundMesh.new()
+	body.stack(Transform3D.IDENTITY, RoundMesh.circle(24), [Vector2(2, 0), Vector2(2, 3), Vector2(1, 4)] as Array[Vector2], [Color.WHITE])
+	var is_outward := true
+	for i in body._points.size():
+		is_outward = is_outward and body._normals[i].dot(body._points[i] - Vector3(0, 0, 1.0)) > 0.0
+	for i in range(0, body._indices.size(), 3):
+		var a := body._points[body._indices[i]]
+		var facing := (body._points[body._indices[i + 2]] - a).cross(body._points[body._indices[i + 1]] - a)
+		is_outward = is_outward and facing.dot(body._normals[body._indices[i]]) > 0.0
+	_check(is_outward, "立體零件的表面都朝外")
+	_check(is_equal_approx(DashboardGlass.reach(Vector2.RIGHT, Vector2.ZERO, 40.0, 50.0), 40.0) and is_equal_approx(DashboardGlass.reach(Vector2.RIGHT, Vector2(20, 0), 60.0, 50.0), 50.0) and is_equal_approx(DashboardGlass.reach(Vector2.LEFT, Vector2(20, 0), 60.0, 50.0), 40.0), "斜著看時，錶面被外框擋住的部分不會畫出來")
 	_check(largest_step < 110.0 and absf(dashboard._amps - 1500.0) < 5.0, "電流突然變大時，指針慢慢追上（每格最多 %.0f 安培）" % largest_step)
 	dashboard.free()
 

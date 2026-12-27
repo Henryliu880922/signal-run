@@ -98,6 +98,80 @@ func strip(place: Transform3D, section: Array, from_z: float, to_z: float, mater
 		panel(place, [a + near, b + near, b + far, a + far], material, color)
 
 
+## 一格一格的曲面，光影是圓滑的。grid 由下往上一列一列，每列由左到右（從正面看）。
+## uvs 和 grid 一樣大。from 和 to 只做其中幾列，不同材質接在一起時光影才連得起來。
+func surface(place: Transform3D, grid: Array, uvs: Array, material: Material, color := Color.WHITE, from := 0, to := -1) -> void:
+	var tool := _tool_for(place.origin, material)
+	var last_row := grid.size() - 1
+	var last: int = grid[0].size() - 1
+	var normals := []
+	for r in grid.size():
+		var line := PackedVector3Array()
+		for c in last + 1:
+			var across: Vector3 = grid[r][mini(c + 1, last)] - grid[r][maxi(c - 1, 0)]
+			var up: Vector3 = grid[mini(r + 1, last_row)][c] - grid[maxi(r - 1, 0)][c]
+			line.append((place.basis * across.cross(up)).normalized())
+		normals.append(line)
+	for r in range(from, last_row if to < 0 else to):
+		for c in last:
+			for spot: Vector2i in [Vector2i(0, 0), Vector2i(1, 1), Vector2i(0, 1), Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)]:
+				var row := r + spot.x
+				var column := c + spot.y
+				tool.set_normal(normals[row][column])
+				tool.set_uv(uvs[row][column])
+				tool.set_color(color)
+				tool.add_vertex(place * (grid[row][column] as Vector3))
+
+
+## 沿著一串點彎過去的圓管，轉彎處是圓滑的。is_loop 時頭尾接起來。
+func pipe(place: Transform3D, points: Array, radius: float, material: Material, color := Color.WHITE, sides := 8, is_loop := false) -> void:
+	var count := points.size()
+	var grid := []
+	var uvs := []
+	var side := Vector3.ZERO
+	var length := 0.0
+	for i in count + (1 if is_loop else 0):
+		var here: Vector3 = points[i % count]
+		var before: Vector3 = points[posmod(i - 1, count)] if is_loop or i > 0 else here
+		var after: Vector3 = points[(i + 1) % count] if is_loop or i < count - 1 else here
+		var along := (after - before).normalized()
+		if side == Vector3.ZERO:
+			side = along.cross(Vector3.UP if absf(along.y) < 0.9 else Vector3.RIGHT)
+		side = (side - along * side.dot(along)).normalized()
+		var ring := []
+		var ring_uv := []
+		for k in sides + 1:
+			ring.append(here + side.rotated(along, TAU * k / sides) * radius)
+			ring_uv.append(Vector2(k * TAU * radius / sides, length))
+		grid.append(ring)
+		uvs.append(ring_uv)
+		length += here.distance_to(after)
+	surface(place, grid, uvs, material, color)
+
+
+## 加入有圓角的零件。picture_at 給頂點在貼圖上的位置，沒給時用公尺當貼圖座標。
+func rounded(place: Transform3D, part: RoundMesh, material: Material, picture_at := Callable()) -> void:
+	var tool := _tool_for(place.origin, material)
+	var arrays := part.arrays()
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	for i: int in arrays[Mesh.ARRAY_INDEX]:
+		var point := points[i]
+		var facing := normals[i].abs()
+		var uv := Vector2(point.x, point.y)
+		if picture_at.is_valid():
+			uv = picture_at.call(point)
+		elif facing.x > facing.z and facing.x > facing.y:
+			uv = Vector2(point.z, point.y)
+		elif facing.y > facing.z:
+			uv = Vector2(point.x, point.z)
+		tool.set_normal((place.basis * normals[i]).normalized())
+		tool.set_uv(uv)
+		tool.set_color(colors[i])
+		tool.add_vertex(place * point)
+
+
 func to_mesh() -> ArrayMesh:
 	var mesh := ArrayMesh.new()
 	for key: Array in _tools:

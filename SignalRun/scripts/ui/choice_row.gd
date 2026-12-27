@@ -1,6 +1,6 @@
 class_name ChoiceRow
-extends HBoxContainer
-## 一排只能選一個的按鈕，例如天氣或時間。
+extends BoxContainer
+## 一排只能選一個的按鈕，例如天氣或時間。也可以直著排。
 
 signal chosen(key: String)
 

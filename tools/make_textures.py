@@ -252,6 +252,19 @@ def bleed(im):
     return Image.fromarray(np.dstack([np.clip(out, 0, 255), a[:, :, 3]]).astype(np.uint8), "RGBA")
 
 # ---- 列車側面：20 公尺長、2.9 公尺高 ----
+def train_front():
+    # 車頭：2.8 公尺寬、2.9 公尺高。車燈、雨刷和窗框是立體模型，這裡只畫底色。
+    W, H = 1024, 1060; k = W / 2.8; X = lambda m: int((m + 1.4) * k); Y = lambda m: int((2.9 - m) * k); green, dark = (30, 122, 110), (20, 84, 78)
+    a = np.array([0.90, 0.90, 0.87]) * (0.97 + 0.05 * noise(W, H, 5, 4))[:, :, None]; im = img(a); lit = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im); L = ImageDraw.Draw(lit)
+    d.rectangle((0, Y(0.78), W, Y(0.50)), fill=green); d.rectangle((0, Y(0.47), W, Y(0.43)), fill=dark); d.rectangle((0, Y(2.62), W, Y(2.52)), fill=green)
+    d.rounded_rectangle((X(-1.24), Y(2.60), X(1.24), Y(0.96)), 64, fill=(20, 22, 26))
+    for x0, x1 in ((-1.16, -0.37), (-0.29, 0.29), (0.37, 1.16)):
+        w, h = X(x1) - X(x0), Y(1.06) - Y(2.16); v = np.linspace(0, 1, h)[:, None, None]
+        im.paste(img(np.array([0.17, 0.23, 0.28]) * (1.7 - 1.3 * v) * np.ones((h, w, 3))), (X(x0), Y(2.16))); L.rectangle((X(x0), Y(2.16), X(x1), Y(1.06)), fill=(46, 44, 38))
+    f = ImageFont.truetype(f"{OUT}/../fonts/NotoSansTC-Medium.ttf", 88)
+    for q in (d, L): q.text((X(0), Y(2.37)), "普通", fill=(255, 168, 60), font=f, anchor="mm")
+    save(im.resize((512, 512), Image.LANCZOS), "train_front", 93); lit.resize((512, 512), Image.LANCZOS).save(f"{OUT}/train_front_lit.jpg", quality=90)
+
 def train():
     W, H = 4096, 594; px = W / 20.0
     X = lambda m: int(m * px); Y = lambda m: int((2.9 - m) * px)
@@ -286,20 +299,7 @@ def train():
     a = arr(im); dirt = np.clip((y - 0.72) / 0.28, 0, 1) * 0.30 * noise(W, H, 8, 4)[:, :, None] * 2; a = a * (1 - dirt) + np.array([0.33, 0.29, 0.25]) * dirt
     a[:14] *= 0.86
     save(img(a).resize((2048, 297 // 1), Image.LANCZOS).resize((2048, 256), Image.LANCZOS), "train_side", 93); lit.resize((2048, 256), Image.LANCZOS).save(f"{OUT}/train_side_lit.jpg", quality=88)
-    # 車頭：2.8 公尺寬、2.9 公尺高
-    W, H = 1024, 1060; k = W / 2.8; X = lambda m: int((m + 1.4) * k); Y = lambda m: int((2.9 - m) * k)
-    a = np.array([0.90, 0.90, 0.87]) * (0.97 + 0.05 * noise(W, H, 5, 4))[:, :, None]; im = img(a); lit = Image.new("RGB", (W, H)); d = ImageDraw.Draw(im); L = ImageDraw.Draw(lit)
-    d.rectangle((0, Y(0.78), W, Y(0.50)), fill=green)
-    d.rounded_rectangle((X(-1.22), Y(2.62), X(1.22), Y(0.98)), 60, fill=(24, 27, 31))
-    for x0, x1 in ((-1.12, -0.36), (-0.27, 0.27), (0.36, 1.12)):
-        w, h = X(x1) - X(x0), Y(1.12) - Y(2.18); v = np.linspace(0, 1, h)[:, None, None]; u = np.linspace(0, 1, w)[None, :, None]
-        g = np.array([0.20, 0.27, 0.33]) * (1.9 - 1.5 * v) * np.ones((h, w, 3)) + 0.12 * (np.abs(u - v * 0.5 - 0.2) < 0.12); im.paste(img(g), (X(x0), Y(2.18))); L.rectangle((X(x0), Y(2.18), X(x1), Y(1.12)), fill=(46, 44, 38))
-    f = ImageFont.truetype(f"{OUT}/../fonts/NotoSansTC-Medium.ttf", 92)
-    for q in (d, L): q.text((X(0), Y(2.40)), "普通", fill=(255, 168, 60), font=f, anchor="mm")
-    d.line((X(-0.32), Y(2.2), X(-0.32), Y(0.05)), fill=(120, 124, 124), width=4); d.line((X(0.32), Y(2.2), X(0.32), Y(0.05)), fill=(120, 124, 124), width=4)
-    for s in (-1, 1):
-        d.rounded_rectangle((X(s * 0.98 - 0.26), Y(0.92), X(s * 0.98 + 0.26), Y(0.80) + 20), 14, fill=(40, 43, 47)); d.line((X(s * 0.55), Y(1.02), X(s * 0.75), Y(1.6)), fill=(15, 15, 17), width=7)
-    save(im.resize((512, 512), Image.LANCZOS), "train_front", 93); lit.resize((512, 512), Image.LANCZOS).save(f"{OUT}/train_front_lit.jpg", quality=90)
+    train_front()
     # 販賣機
     v = Image.new("RGB", (256, 480), (212, 40, 44)); q = ImageDraw.Draw(v); q.rounded_rectangle((16, 20, 240, 300), 8, fill=(240, 246, 250))
     for r in range(3):

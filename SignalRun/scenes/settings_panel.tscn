@@ -33,165 +33,243 @@ layout_mode = 2
 theme_override_styles/panel = SubResource("panel")
 
 [node name="Box" type="VBoxContainer" parent="Center/Panel"]
-custom_minimum_size = Vector2(640, 0)
 layout_mode = 2
-theme_override_constants/separation = 8
+custom_minimum_size = Vector2(960, 0)
+theme_override_constants/separation = 20
 
 [node name="Heading" type="Label" parent="Center/Panel/Box"]
 layout_mode = 2
-horizontal_alignment = 1
 theme_override_font_sizes/font_size = 38
+horizontal_alignment = 1
 text = "設定"
 
-[node name="QualityLine" type="HBoxContainer" parent="Center/Panel/Box"]
+[node name="Body" type="HBoxContainer" parent="Center/Panel/Box"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 36
 
-[node name="Label" type="Label" parent="Center/Panel/Box/QualityLine"]
+[node name="Categories" type="BoxContainer" parent="Center/Panel/Box/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(170, 0)
+theme_override_constants/separation = 12
+vertical = true
+script = ExtResource("3")
+
+[node name="Line" type="VSeparator" parent="Center/Panel/Box/Body"]
+layout_mode = 2
+
+[node name="Pages" type="MarginContainer" parent="Center/Panel/Box/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 372)
+size_flags_horizontal = 3
+
+[node name="Picture" type="VBoxContainer" parent="Center/Panel/Box/Body/Pages"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="QualityLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Picture"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "畫質"
 
-[node name="QualityRow" type="HBoxContainer" parent="Center/Panel/Box/QualityLine"]
+[node name="QualityRow" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Picture"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 script = ExtResource("3")
 
-[node name="QualityNote" type="Label" parent="Center/Panel/Box"]
+[node name="QualityNote" type="Label" parent="Center/Panel/Box/Body/Pages/Picture"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
 theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
 text = ""
 
-[node name="EnhanceLine" type="HBoxContainer" parent="Center/Panel/Box"]
+[node name="Gap" type="Control" parent="Center/Panel/Box/Body/Pages/Picture"]
 layout_mode = 2
-theme_override_constants/separation = 24
+custom_minimum_size = Vector2(0, 12)
 
-[node name="Label" type="Label" parent="Center/Panel/Box/EnhanceLine"]
+[node name="EnhanceLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Picture"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "畫質增強"
 
-[node name="EnhanceRow" type="HBoxContainer" parent="Center/Panel/Box/EnhanceLine"]
+[node name="EnhanceRow" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Picture"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 script = ExtResource("3")
 
-[node name="EnhanceNote" type="Label" parent="Center/Panel/Box/EnhanceLine"]
+[node name="EnhanceNote" type="Label" parent="Center/Panel/Box/Body/Pages/Picture"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
 theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
 text = ""
 
-[node name="AnnounceLine" type="HBoxContainer" parent="Center/Panel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 24
-
-[node name="Label" type="Label" parent="Center/Panel/Box/AnnounceLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "廣播風格"
-
-[node name="AnnounceRow" type="HBoxContainer" parent="Center/Panel/Box/AnnounceLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="DeviceLabel" type="Label" parent="Center/Panel/Box"]
+[node name="DrivingNote" type="Label" parent="Center/Panel/Box/Body/Pages/Picture"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
-theme_override_font_sizes/font_size = 24
-text = ""
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = "看得多遠和雜草，重新開始後才會改變"
 
-[node name="FpsLine" type="HBoxContainer" parent="Center/Panel/Box"]
+[node name="Speed" type="VBoxContainer" parent="Center/Panel/Box/Body/Pages"]
 layout_mode = 2
-theme_override_constants/separation = 24
+visible = false
+theme_override_constants/separation = 10
 
-[node name="Label" type="Label" parent="Center/Panel/Box/FpsLine"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 30
-text = "顯示 FPS"
-
-[node name="FpsRow" type="HBoxContainer" parent="Center/Panel/Box/FpsLine"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_constants/separation = 12
-script = ExtResource("3")
-
-[node name="LimitLabel" type="Label" parent="Center/Panel/Box/FpsLine"]
+[node name="FpsLimitLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Speed"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
 text = "FPS 上限"
 
-[node name="FpsLimitRow" type="HBoxContainer" parent="Center/Panel/Box/FpsLine"]
+[node name="FpsLimitRow" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Speed"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 12
 script = ExtResource("3")
 
-[node name="BackupLine" type="HBoxContainer" parent="Center/Panel/Box"]
-unique_name_in_owner = true
+[node name="FpsLimitNote" type="Label" parent="Center/Panel/Box/Body/Pages/Speed"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = "每秒最多畫幾張。數字小比較省電、不容易發熱；自動是跟著螢幕"
 
-[node name="Label" type="Label" parent="Center/Panel/Box/BackupLine"]
+[node name="Gap" type="Control" parent="Center/Panel/Box/Body/Pages/Speed"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 12)
+
+[node name="FpsLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Speed"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 30
-text = "備份"
+text = "顯示 FPS"
 
-[node name="BackupButton" type="Button" parent="Center/Panel/Box/BackupLine"]
+[node name="FpsRow" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Speed"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 60)
 layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 26
-text = "存成檔案"
+theme_override_constants/separation = 12
+script = ExtResource("3")
 
-[node name="RestoreButton" type="Button" parent="Center/Panel/Box/BackupLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(190, 60)
-layout_mode = 2
-focus_mode = 0
-theme_override_font_sizes/font_size = 26
-text = "從檔案還原"
-
-[node name="BackupNote" type="Label" parent="Center/Panel/Box"]
+[node name="DeviceLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Speed"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
 theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
 text = ""
 
-[node name="VersionLabel" type="Label" parent="Center/Panel/Box"]
+[node name="Sound" type="VBoxContainer" parent="Center/Panel/Box/Body/Pages"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+
+[node name="AnnounceLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Sound"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "廣播風格"
+
+[node name="AnnounceRow" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Sound"]
 unique_name_in_owner = true
 layout_mode = 2
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 20
+theme_override_constants/separation = 12
+script = ExtResource("3")
+
+[node name="AnnounceNote" type="Label" parent="Center/Panel/Box/Body/Pages/Sound"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
 text = ""
 
-[node name="BottomLine" type="HBoxContainer" parent="Center/Panel/Box"]
+[node name="Backup" type="VBoxContainer" parent="Center/Panel/Box/Body/Pages"]
 layout_mode = 2
-theme_override_constants/separation = 14
+visible = false
+theme_override_constants/separation = 10
 
-[node name="PrivacyButton" type="Button" parent="Center/Panel/Box/BottomLine"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 60)
+[node name="BackupLabel" type="Label" parent="Center/Panel/Box/Body/Pages/Backup"]
 layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = "備份"
+
+[node name="BackupLine" type="HBoxContainer" parent="Center/Panel/Box/Body/Pages/Backup"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="BackupButton" type="Button" parent="Center/Panel/Box/Body/Pages/Backup/BackupLine"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(190, 60)
 focus_mode = 0
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 26
+text = "存成檔案"
+
+[node name="RestoreButton" type="Button" parent="Center/Panel/Box/Body/Pages/Backup/BackupLine"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(190, 60)
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
+text = "從檔案還原"
+
+[node name="BackupNote" type="Label" parent="Center/Panel/Box/Body/Pages/Backup"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = ""
+
+[node name="About" type="VBoxContainer" parent="Center/Panel/Box/Body/Pages"]
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 10
+
+[node name="VersionLabel" type="Label" parent="Center/Panel/Box/Body/Pages/About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 30
+text = ""
+
+[node name="CreditLabel" type="Label" parent="Center/Panel/Box/Body/Pages/About"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = ""
+
+[node name="Gap" type="Control" parent="Center/Panel/Box/Body/Pages/About"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 12)
+
+[node name="PrivacyButton" type="Button" parent="Center/Panel/Box/Body/Pages/About"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(220, 60)
+size_flags_horizontal = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 26
 text = "隱私權政策"
 
-[node name="CloseSettings" type="Button" parent="Center/Panel/Box/BottomLine"]
+[node name="PrivacyNote" type="Label" parent="Center/Panel/Box/Body/Pages/About"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(340, 76)
 layout_mode = 2
-size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.62, 0.72, 0.84, 1)
+theme_override_font_sizes/font_size = 22
+autowrap_mode = 3
+text = ""
+
+[node name="CloseSettings" type="Button" parent="Center/Panel/Box"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(340, 72)
 focus_mode = 0
 theme_override_font_sizes/font_size = 32
 text = "關閉"

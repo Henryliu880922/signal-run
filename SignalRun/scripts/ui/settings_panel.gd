@@ -1,6 +1,6 @@
 class_name SettingsPanel
 extends ColorRect
-## 設定畫面。主畫面和遊戲裡的暫停選單共用，改了就存起來。
+## 設定畫面，左邊選分類，右邊是那一類的設定。主畫面和遊戲裡的暫停選單共用，改了就存起來。
 
 ## 畫質或畫質增強改了，遊戲中要馬上換掉。
 signal picture_changed
@@ -13,8 +13,16 @@ const PRIVACY_URL := "https://henryliu880922.github.io/App-policies/signalrun/"
 ## 日文語音的授權規定要在遊戲裡標示。
 const VOICE_CREDIT := "月台人聲：HTS Voice \"Mei\"，Nagoya Institute of Technology，CC BY 3.0"
 const BACKUP_HINT := "把設定和遊戲紀錄存成一個檔案，換手機或重新安裝後可以還原"
-const DRIVING_HINT := "看得多遠和雜草，重新開始後才會改變。備份在主畫面的設定裡"
+## 分類的名稱。每一類對應場景裡 Pages 下面同名的一頁。
+const CATEGORIES := {
+	"Picture": {"name": "畫面"},
+	"Speed": {"name": "效能"},
+	"Sound": {"name": "聲音"},
+	"Backup": {"name": "備份"},
+	"About": {"name": "關於"},
+}
 
+@onready var _categories: ChoiceRow = %Categories
 @onready var _quality_row: ChoiceRow = %QualityRow
 @onready var _enhance_row: ChoiceRow = %EnhanceRow
 @onready var _announce_row: ChoiceRow = %AnnounceRow
@@ -25,7 +33,9 @@ const DRIVING_HINT := "看得多遠和雜草，重新開始後才會改變。備
 
 
 func _ready() -> void:
-	%VersionLabel.text = "測試版 %s　%s" % [ProjectSettings.get_setting("application/config/version"), VOICE_CREDIT]
+	%VersionLabel.text = "出發進行 Signal Run　測試版 %s" % ProjectSettings.get_setting("application/config/version")
+	%CreditLabel.text = VOICE_CREDIT
+	_categories.chosen.connect(_show_page)
 	%PrivacyButton.pressed.connect(_open_privacy)
 	%CloseSettings.pressed.connect(hide)
 	%BackupButton.pressed.connect(_backup_picker.save_backup)
@@ -48,20 +58,32 @@ func _ready() -> void:
 func open(is_driving := false) -> void:
 	_show_notes()
 	%DeviceLabel.text = Device.describe()
-	%BackupLine.visible = not is_driving
-	_note.text = DRIVING_HINT if is_driving else BACKUP_HINT
+	%DrivingNote.visible = is_driving
+	%PrivacyNote.text = ""
+	_note.text = BACKUP_HINT
+	var shown := CATEGORIES.duplicate()
+	if is_driving:
+		shown.erase("Backup")
+	_categories.setup(shown, "Picture")
+	_show_page("Picture")
 	show()
+
+
+func _show_page(key: String) -> void:
+	for page: Control in %Pages.get_children():
+		page.visible = page.name == key
 
 
 func _show_notes() -> void:
 	%QualityNote.text = Quality.describe()
 	%EnhanceNote.text = Enhance.describe()
+	%AnnounceNote.text = StationSound.STYLES[StationSound.style]["note"]
 
 
 ## 用手機的瀏覽器打開。打不開時把網址寫出來。
 func _open_privacy() -> void:
 	if OS.shell_open(PRIVACY_URL) != OK:
-		_note.text = "打不開瀏覽器，隱私權政策在 %s" % PRIVACY_URL
+		%PrivacyNote.text = "打不開瀏覽器，隱私權政策在 %s" % PRIVACY_URL
 
 
 func _choose_quality(key: String) -> void:
@@ -80,6 +102,7 @@ func _choose_enhance(key: String) -> void:
 
 func _choose_announce(key: String) -> void:
 	StationSound.style = key
+	_show_notes()
 	GameSettings.save()
 
 
@@ -107,7 +130,7 @@ func _on_backup_restored(is_ok: bool) -> void:
 	if not is_ok:
 		_note.text = "這個檔案不是 Signal Run 的備份，設定沒有改變"
 		return
-	open()
+	_show_notes()
 	_note.text = "還原好了"
 	_quality_row.select(Quality.choice)
 	_enhance_row.select(Enhance.choice)
